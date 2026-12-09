@@ -1,9 +1,10 @@
 import { useEffect } from 'preact/hooks';
 import { indexAtPoint } from '../layout/hit';
-import { intakeFiles, replacePhoto } from '../actions';
+import { askConfirm, intakeFiles, replacePhoto } from '../actions';
+import { dropAction } from '../layout/drop';
 import { isImageFile } from '../images';
-import { inTextField } from './dom';
-import { dragActive, dropTarget, geometry, notice, photos, rects } from '../state';
+import { inTextField, refreshHover } from './dom';
+import { dragActive, dropTarget, geometry, hovered, notice, photos, rects } from '../state';
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 
@@ -14,7 +15,19 @@ function slotAt(x: number, y: number): number {
   return indexAtPoint(rects.value, (x - b.left) / geometry.scale, (y - b.top) / geometry.scale);
 }
 
-/** Drop photos from outside the browser (anywhere appends; one file on a filled slot replaces it), and paste. */
+const SKIP_KEY = 'image-cropping/skip-replace-confirm';
+const skipConfirm = () => {
+  try {
+    return localStorage.getItem(SKIP_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Drop photos from outside the browser, and paste. Files fill the next free slot; only when the
+ * grid is full does a single file dropped on a photo replace it (after a confirmation).
+ */
 export function useExternalDrop(): void {
   useEffect(() => {
     let depth = 0;
@@ -35,7 +48,8 @@ export function useExternalDrop(): void {
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
       const single = (e.dataTransfer?.items.length ?? 0) === 1;
       const idx = single ? slotAt(e.clientX, e.clientY) : -1;
-      const t = idx >= 0 && idx < photos.value.length ? idx : -1;
+      const full = photos.value.length >= rects.value.length;
+      const t = full && idx >= 0 && idx < photos.value.length ? idx : -1;
       if (dropTarget.value !== t) dropTarget.value = t;
     };
     const leave = (e: DragEvent) => {
@@ -48,14 +62,39 @@ export function useExternalDrop(): void {
       e.preventDefault();
       const idx = dropTarget.value;
       end();
+      refreshHover(e.clientX, e.clientY, (id) => (hovered.value = id));
       const files = Array.from(e.dataTransfer?.files ?? []).filter(isImageFile);
       if (!files.length) {
         notice.value = 'No images found in what you dropped.';
         return;
       }
-      const target = files.length === 1 && idx >= 0 ? photos.value[idx] : undefined;
-      if (target && files[0]) void replacePhoto(target.id, files[0]);
-      else void intakeFiles(files);
+      const action = dropAction(photos.value.length, rects.value.length, files.length, idx);
+      const target = action.kind === 'replace' ? photos.value[action.index] : undefined;
+      const file = files[0];
+      if (!target || !file) {
+        void intakeFiles(files);
+        return;
+      }
+      if (skipConfirm()) {
+        void replacePhoto(target.id, file);
+        return;
+      }
+      void askConfirm({
+        title: 'Replace this photo?',
+        body: 'Every slot is full, so the dropped photo will replace the one it landed on. You can undo this.',
+        confirmLabel: 'Replace',
+        checkbox: { label: "Don't show this again" },
+      }).then(({ ok, checked }) => {
+        if (!ok) return;
+        if (checked) {
+          try {
+            localStorage.setItem(SKIP_KEY, '1');
+          } catch {
+            /* storage unavailable */
+          }
+        }
+        void replacePhoto(target.id, file);
+      });
     };
     const paste = (e: ClipboardEvent) => {
       if (inTextField(e.target)) return;

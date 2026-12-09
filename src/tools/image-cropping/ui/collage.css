@@ -44,13 +44,13 @@
 }
 .badge {
   position: absolute;
-  left: 4px;
+  left: 38px;
   bottom: 4px;
   padding: 2px 6px;
   border-radius: 999px;
   font-size: 11px;
   white-space: nowrap;
-  max-width: calc(100% - 8px);
+  max-width: calc(100% - 76px);
   overflow: hidden;
   text-overflow: ellipsis;
   color: #fff;
@@ -135,6 +135,58 @@
 small {
   color: var(--muted);
 }
+/* The gesture hint is for touch; mouse users get hover buttons and a grip. */
+.touch-hint {
+  display: none;
+}
+@media (hover: none) {
+  .touch-hint {
+    display: block;
+  }
+}
+
+.confirm {
+  max-width: min(92vw, 380px);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+}
+.confirm::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+.confirm h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.confirm p {
+  margin: 0 0 12px;
+}
+.confirm-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.confirm-actions button {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
+}
+.confirm-actions button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 
 /* Slot buttons: hover on desktop, always visible on touch. */
 .cell-btn {
@@ -167,13 +219,17 @@ small {
   right: 4px;
   bottom: 4px;
 }
+.cell-btn.fit {
+  left: 4px;
+  bottom: 4px;
+}
 .cell-btn.grip {
   top: 4px;
   left: 4px;
   cursor: grab;
   display: none;
 }
-.cell:hover .cell-btn,
+.cell.hovered .cell-btn,
 .cell:focus-within .cell-btn {
   opacity: 1;
 }

@@ -3,6 +3,7 @@ import { Preview } from './ui/Preview';
 import { Controls } from './ui/Controls';
 import { dragActive, photos } from './state';
 import { Toast } from './ui/Toast';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { useExternalDrop } from './ui/useExternalDrop';
 import { useShortcuts } from './ui/useShortcuts';
 import { restore, startAutosave } from './persist';
@@ -35,6 +36,7 @@ export default function ImageCropping() {
       <Controls />
       {dragActive.value && <div class="drop-overlay">Drop photos to add</div>}
       <Toast />
+      <ConfirmDialog />
     </div>
   );
 }

@@ -2,9 +2,11 @@ import { drawItem } from '../export/render';
 import { indexAtPoint } from '../layout/hit';
 import type { Rect } from '../layout/grid';
 import { movePhoto, swapPhotos } from '../actions';
+import { refreshHover } from './dom';
 import {
   dropTarget,
   geometry,
+  hovered,
   lifted,
   photos,
   pressing,
@@ -70,6 +72,7 @@ export function attachLift(node: HTMLElement, live: { current: Live }): () => vo
       } catch {
         /* already released */
       }
+      refreshHover(lastX, lastY, (id) => (hovered.value = id));
       if (drop && idx >= 0 && idx !== index) {
         const list = photos.value;
         const other = list[idx];
