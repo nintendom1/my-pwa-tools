@@ -10,7 +10,8 @@ import {
   sheetKind,
   landscape,
 } from '../state';
-import { renderSheet } from './render';
+import { drawBackground, drawCutMarks, drawItem } from './render';
+import { decode } from '../images';
 import { encodeUnderCap, setJpegDpi } from './jpeg';
 
 export const EXPORT_DPI = 300;
@@ -23,32 +24,28 @@ export async function exportJpeg(): Promise<File> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas unavailable');
 
-  const bitmaps: ImageBitmap[] = [];
-  try {
-    const items = [];
-    for (const p of photos.value) {
-      const bmp = await createImageBitmap(p.blob, { imageOrientation: 'from-image' });
-      bitmaps.push(bmp);
-      items.push({ source: bmp, w: p.w, h: p.h, placement: p.placement });
+  const input = {
+    sheet: s,
+    rects: rects.value,
+    rows: grid.value.rows,
+    cols: grid.value.cols,
+    margin: marginIn.value,
+    gutter: gutterIn.value,
+    color: borderColor.value,
+    cutMarks: cutMarks.value,
+    items: [],
+  };
+  drawBackground(ctx, input, EXPORT_DPI);
+  // Decode one original at a time so memory stays flat even with many 12MP photos.
+  for (const [i, p] of photos.value.entries()) {
+    const bmp = await decode(p.blob);
+    try {
+      drawItem(ctx, input, i, { source: bmp, w: p.w, h: p.h, placement: p.placement }, EXPORT_DPI);
+    } finally {
+      bmp.close();
     }
-    renderSheet(
-      ctx,
-      {
-        sheet: s,
-        rects: rects.value,
-        rows: grid.value.rows,
-        cols: grid.value.cols,
-        margin: marginIn.value,
-        gutter: gutterIn.value,
-        color: borderColor.value,
-        cutMarks: cutMarks.value,
-        items,
-      },
-      EXPORT_DPI,
-    );
-  } finally {
-    bitmaps.forEach((b) => b.close());
   }
+  drawCutMarks(ctx, input, EXPORT_DPI);
 
   const { bytes } = await encodeUnderCap(async (q) => {
     const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', q));

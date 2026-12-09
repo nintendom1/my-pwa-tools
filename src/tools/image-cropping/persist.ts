@@ -1,4 +1,4 @@
-import { get, set } from 'idb-keyval';
+import { del, get, set } from 'idb-keyval';
 import { effect } from '@preact/signals';
 import {
   photos,
@@ -16,10 +16,12 @@ import {
 } from './state';
 import { makePreview } from './images';
 
-const KEY = 'image-cropping/last';
+const META = 'image-cropping/meta';
+const blobKey = (id: string) => `image-cropping/blob/${id}`;
 
+type PhotoMeta = Omit<Photo, 'blob'>;
 interface Saved {
-  photos: Photo[];
+  photos: PhotoMeta[];
   sheetKind: typeof sheetKind.value;
   landscape: boolean;
   rows: number | null;
@@ -31,10 +33,21 @@ interface Saved {
   mm: boolean;
 }
 
+/** Blobs already written, so panning/zooming only rewrites the small metadata record. */
+const persistedBlobs = new Set<string>();
+
 export async function restore(): Promise<void> {
   try {
-    const s = await get<Saved>(KEY);
+    const s = await get<Saved>(META);
     if (!s) return;
+    const restored: Photo[] = [];
+    for (const m of s.photos) {
+      const blob = await get<Blob>(blobKey(m.id));
+      if (!blob) continue;
+      previews.set(m.id, await makePreview(blob, m.w, m.h));
+      persistedBlobs.add(m.id);
+      restored.push({ ...m, blob });
+    }
     sheetKind.value = s.sheetKind;
     landscape.value = s.landscape;
     rowsOverride.value = s.rows;
@@ -44,19 +57,36 @@ export async function restore(): Promise<void> {
     borderColor.value = s.color;
     cutMarks.value = s.cutMarks;
     unitMm.value = s.mm;
-    for (const p of s.photos) previews.set(p.id, await makePreview(p.blob, p.w, p.h));
-    photos.value = s.photos;
+    photos.value = restored;
   } catch {
     /* corrupted or unavailable storage: start fresh */
   }
+}
+
+async function save(current: Photo[], meta: Saved): Promise<void> {
+  for (const p of current) {
+    if (!persistedBlobs.has(p.id)) {
+      await set(blobKey(p.id), p.blob);
+      persistedBlobs.add(p.id);
+    }
+  }
+  const live = new Set(current.map((p) => p.id));
+  for (const id of [...persistedBlobs]) {
+    if (!live.has(id)) {
+      await del(blobKey(id));
+      persistedBlobs.delete(id);
+    }
+  }
+  await set(META, meta);
 }
 
 /** Debounced autosave of the current collage. Returns a disposer. */
 export function startAutosave(): () => void {
   let timer: number | undefined;
   const dispose = effect(() => {
-    const snapshot: Saved = {
-      photos: photos.value,
+    const current = photos.value;
+    const meta: Saved = {
+      photos: current.map((p) => ({ id: p.id, w: p.w, h: p.h, placement: p.placement })),
       sheetKind: sheetKind.value,
       landscape: landscape.value,
       rows: rowsOverride.value,
@@ -68,7 +98,7 @@ export function startAutosave(): () => void {
       mm: unitMm.value,
     };
     clearTimeout(timer);
-    timer = window.setTimeout(() => void set(KEY, snapshot).catch(() => undefined), 500);
+    timer = window.setTimeout(() => void save(current, meta).catch(() => undefined), 500);
   });
   return () => {
     dispose();

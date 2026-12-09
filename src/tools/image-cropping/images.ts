@@ -1,16 +1,32 @@
 import { defaultPlacement } from './layout/fit';
-import { photos, previews, selected, type Photo } from './state';
+import { photos, previews, type Photo } from './state';
 
 const PREVIEW_MAX = 1600;
 
+/** Decode with EXIF orientation applied; falls back for browsers that reject the options. */
+export async function decode(blob: Blob, size?: { w: number; h: number }): Promise<ImageBitmap> {
+  if (size) {
+    try {
+      return await createImageBitmap(blob, {
+        imageOrientation: 'from-image',
+        resizeWidth: size.w,
+        resizeHeight: size.h,
+        resizeQuality: 'high',
+      });
+    } catch {
+      /* try without resize */
+    }
+  }
+  try {
+    return await createImageBitmap(blob, { imageOrientation: 'from-image' });
+  } catch {
+    return createImageBitmap(blob);
+  }
+}
+
 export async function makePreview(blob: Blob, w: number, h: number): Promise<ImageBitmap> {
   const scale = Math.min(1, PREVIEW_MAX / Math.max(w, h));
-  return createImageBitmap(blob, {
-    imageOrientation: 'from-image',
-    resizeWidth: Math.round(w * scale),
-    resizeHeight: Math.round(h * scale),
-    resizeQuality: 'high',
-  });
+  return decode(blob, { w: Math.round(w * scale), h: Math.round(h * scale) });
 }
 
 export async function addFiles(files: FileList | File[]): Promise<number> {
@@ -19,7 +35,7 @@ export async function addFiles(files: FileList | File[]): Promise<number> {
   for (const file of Array.from(files)) {
     try {
       // Decode once to learn the oriented size, then keep only a small preview.
-      const full = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const full = await decode(file);
       const { width: w, height: h } = full;
       full.close();
       const id = crypto.randomUUID();
@@ -30,6 +46,5 @@ export async function addFiles(files: FileList | File[]): Promise<number> {
     }
   }
   photos.value = [...photos.value, ...added];
-  if (!selected.value && added[0]) selected.value = null;
   return failed;
 }
