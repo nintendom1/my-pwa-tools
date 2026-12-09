@@ -1,0 +1,49 @@
+title = "my-pwa-tools gitleaks config"
+
+[extend]
+useDefault = true
+
+# --- AI agent / chat session links -----------------------------------------
+[[rules]]
+id = "agent-session-claude"
+description = "Claude session or share link"
+regex = '''claude\.ai/(?:code|chat|share|public/artifacts)/[\w-]{6,}'''
+keywords = ["claude.ai"]
+
+[[rules]]
+id = "agent-session-chatgpt"
+description = "ChatGPT shared or private conversation link"
+regex = '''chatgpt\.com/(?:share|c|g)/[\w-]{6,}'''
+keywords = ["chatgpt.com"]
+
+[[rules]]
+id = "agent-session-gemini"
+description = "Gemini shared conversation link"
+regex = '''(?:gemini\.google\.com/(?:share|app)/\w{6,}|g\.co/gemini/share/\w+)'''
+keywords = ["gemini", "g.co"]
+
+[[rules]]
+id = "agent-session-copilot"
+description = "Copilot shared conversation link"
+regex = '''copilot\.microsoft\.com/shares/[\w-]{6,}'''
+keywords = ["copilot.microsoft.com"]
+
+[[rules]]
+id = "agent-session-id"
+description = "Generic session id assignment"
+regex = '''(?i)session[_-]?id["']?\s*[:=]\s*["']?[\w-]{16,}'''
+keywords = ["session"]
+
+# --- Personal information ---------------------------------------------------
+[[rules]]
+id = "personal-email"
+description = "Personal-mail address (use a noreply address instead)"
+regex = '''(?i)[\w.+-]+@(?:gmail|googlemail|outlook|hotmail|live|yahoo|icloud|me|proton|protonmail)\.(?:com|me)'''
+keywords = ["@gmail", "@googlemail", "@outlook", "@hotmail", "@live", "@yahoo", "@icloud", "@me.com", "@proton"]
+
+[allowlist]
+description = "Global allowlist"
+paths = [
+  '''package-lock\.json''',
+  '''\.gitleaks\.toml''',
+]

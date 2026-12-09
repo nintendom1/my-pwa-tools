@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dev-dev-dist/
+coverage/
+.inspect/
+*.local
+.gitleaks.local.toml
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
