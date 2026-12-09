@@ -26,11 +26,12 @@ export function setJpegDpi(src: Uint8Array, dpi: number): Uint8Array {
   const hasJfif = src[2] === 0xff && src[3] === 0xe0 && src[6] === 0x4a && src[7] === 0x46;
   if (hasJfif) {
     const out = src.slice();
-    out[11] = 1; // units: dots per inch
-    out[12] = dpi >> 8;
-    out[13] = dpi & 255;
+    // JFIF APP0 layout: version at 11-12, units at 13, X density at 14-15, Y density at 16-17.
+    out[13] = 1; // units: dots per inch
     out[14] = dpi >> 8;
     out[15] = dpi & 255;
+    out[16] = dpi >> 8;
+    out[17] = dpi & 255;
     return out;
   }
   const out = new Uint8Array(src.length + seg.length);
