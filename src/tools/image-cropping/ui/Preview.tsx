@@ -13,6 +13,7 @@ import {
   borderColor,
   cutMarks,
   selected,
+  hovered,
   lifted,
   pressing,
   dropTarget,
@@ -20,7 +21,7 @@ import {
   photoSize,
   type Photo,
 } from '../state';
-import { beginEdit, patchPhoto, pickPhotos, removePhoto, rotatePhoto } from '../actions';
+import { beginEdit, editPhoto, patchPhoto, pickPhotos, removePhoto, rotatePhoto } from '../actions';
 import { renderSheet, type RenderInput } from '../export/render';
 import { clampPlacement, computeDraw } from '../layout/fit';
 import { effectiveDpi, levelFor } from '../quality/dpi';
@@ -112,7 +113,20 @@ function Cell({
       apply({ zoom: live.current.photo.placement.zoom * Math.exp(-e.deltaY * 0.002) });
     };
     node.addEventListener('wheel', wheel, { passive: false });
+    const enter = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') hovered.value = live.current.photo.id;
+    };
+    const leave = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && hovered.value === live.current.photo.id)
+        hovered.value = null;
+    };
+    node.addEventListener('pointerenter', enter);
+    node.addEventListener('pointermove', enter);
+    node.addEventListener('pointerleave', leave);
     return () => {
+      node.removeEventListener('pointerenter', enter);
+      node.removeEventListener('pointermove', enter);
+      node.removeEventListener('pointerleave', leave);
       detachLift();
       drag.destroy();
       pinch.destroy();
@@ -125,6 +139,7 @@ function Cell({
   const cls = [
     'cell',
     selected.value === photo.id && 'selected',
+    hovered.value === photo.id && 'hovered',
     pressing.value === photo.id && 'pressing',
     lifted.value === photo.id && 'lifted',
     dropTarget.value === index && 'drop-target',
@@ -135,6 +150,7 @@ function Cell({
     <div
       ref={el}
       data-gesture="capture"
+      data-photo-id={photo.id}
       class={cls}
       style={{
         left: `${rect.x * scale}px`,
@@ -153,6 +169,22 @@ function Cell({
         onClick={() => removePhoto(photo.id)}
       >
         ×
+      </button>
+      <button
+        class="cell-btn fit"
+        aria-label={
+          photo.placement.mode === 'fill' ? 'Fit photo inside slot' : 'Fill slot with photo'
+        }
+        onClick={() =>
+          editPhoto(photo.id, {
+            placement: {
+              ...photo.placement,
+              mode: photo.placement.mode === 'fill' ? 'fit' : 'fill',
+            },
+          })
+        }
+      >
+        {photo.placement.mode === 'fill' ? '\u2921' : '\u2922'}
       </button>
       <button
         class="cell-btn rotate"

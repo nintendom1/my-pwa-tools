@@ -3,8 +3,19 @@ import { moveToIndex, swapById } from './layout/order';
 import { nextRotation } from './layout/rotate';
 import { isImageFile, makePreview, readPhoto } from './images';
 import {
+  DEFAULTS,
+  borderColor,
+  colsOverride,
+  confirmRequest,
+  cutMarks,
+  gutterIn,
   history,
+  landscape,
+  marginIn,
   notice,
+  rowsOverride,
+  sheetKind,
+  unitMm,
   photos,
   previews,
   previewTick,
@@ -34,6 +45,36 @@ async function ensurePreviews(): Promise<void> {
       previews.set(p.id, bmp);
       previewTick.value++;
     } else bmp.close();
+  }
+}
+
+/** Shows the confirm dialog and resolves with the user's answer. */
+export function askConfirm(
+  opts: Omit<NonNullable<typeof confirmRequest.value>, 'resolve'>,
+): Promise<{ ok: boolean; checked: boolean }> {
+  return new Promise((resolve) => {
+    confirmRequest.value?.resolve({ ok: false, checked: false }); // supersede any open dialog
+    confirmRequest.value = { ...opts, resolve };
+  });
+}
+
+/** Restores every sheet/grid/spacing setting; optionally removes all photos (undoable). */
+export function resetToDefaults(clearPhotos: boolean): void {
+  sheetKind.value = DEFAULTS.sheetKind;
+  landscape.value = DEFAULTS.landscape;
+  rowsOverride.value = DEFAULTS.rows;
+  colsOverride.value = DEFAULTS.cols;
+  gutterIn.value = DEFAULTS.gutterIn;
+  marginIn.value = DEFAULTS.marginIn;
+  borderColor.value = DEFAULTS.borderColor;
+  cutMarks.value = DEFAULTS.cutMarks;
+  unitMm.value = DEFAULTS.unitMm;
+  if (clearPhotos && photos.value.length) {
+    history.record();
+    for (const p of photos.value) closePreview(p.id);
+    photos.value = [];
+    selected.value = null;
+    showToast('Photos removed', 'Undo', undo);
   }
 }
 

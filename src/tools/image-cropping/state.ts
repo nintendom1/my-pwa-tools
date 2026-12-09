@@ -27,15 +27,27 @@ export const history = createHistory<Photo[]>(
   (v) => (photos.value = v),
 );
 
-export const sheetKind = signal<SheetKind>('4x6');
-export const landscape = signal(false);
-export const rowsOverride = signal<number | null>(null);
-export const colsOverride = signal<number | null>(null);
-export const gutterIn = signal(0.1);
-export const marginIn = signal(0.1);
-export const borderColor = signal('#ffffff');
-export const cutMarks = signal(true);
-export const unitMm = signal(false);
+export const DEFAULTS = {
+  sheetKind: '4x6' as SheetKind,
+  landscape: true,
+  rows: 3 as number | null,
+  cols: 3 as number | null,
+  gutterIn: 0.1,
+  marginIn: 0.1,
+  borderColor: '#ffffff',
+  cutMarks: true,
+  unitMm: false,
+};
+
+export const sheetKind = signal<SheetKind>(DEFAULTS.sheetKind);
+export const landscape = signal(DEFAULTS.landscape);
+export const rowsOverride = signal<number | null>(DEFAULTS.rows);
+export const colsOverride = signal<number | null>(DEFAULTS.cols);
+export const gutterIn = signal(DEFAULTS.gutterIn);
+export const marginIn = signal(DEFAULTS.marginIn);
+export const borderColor = signal(DEFAULTS.borderColor);
+export const cutMarks = signal(DEFAULTS.cutMarks);
+export const unitMm = signal(DEFAULTS.unitMm);
 
 export const selected = signal<string | null>(null);
 /** Photo currently lifted for a move (long-press or grip). */
@@ -47,6 +59,18 @@ export const dropTarget = signal(-1);
 /** True while files are being dragged over the tool from outside the browser. */
 export const dragActive = signal(false);
 export const notice = signal('');
+/** Photo whose cell the pointer is over; drives the floating buttons (CSS :hover goes stale after drags). */
+export const hovered = signal<string | null>(null);
+
+export interface ConfirmRequest {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  /** Optional checkbox shown in the dialog. */
+  checkbox?: { label: string };
+  resolve: (r: { ok: boolean; checked: boolean }) => void;
+}
+export const confirmRequest = signal<ConfirmRequest | null>(null);
 
 export interface ToastState {
   message: string;

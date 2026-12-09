@@ -11,12 +11,11 @@ import {
   borderColor,
   cutMarks,
   unitMm,
-  selected,
   rects,
   notice,
   history,
 } from '../state';
-import { editPhoto, pickPhotos, redo, removePhoto, undo } from '../actions';
+import { askConfirm, pickPhotos, redo, resetToDefaults, undo } from '../actions';
 import { exportJpeg, downloadFile } from '../export/export';
 import { levelFor } from '../quality/dpi';
 import { dpiOf } from './Preview';
@@ -64,7 +63,6 @@ function Stepper({
 
 export function Controls() {
   const busy = useSignal(false);
-  const sel = photos.value.find((p) => p.id === selected.value);
   const dpis = photos.value.map((p, i) => (rects.value[i] ? dpiOf(p, rects.value[i]!) : Infinity));
   const worst = dpis.length ? Math.min(...dpis) : Infinity;
   const worstLevel = Number.isFinite(worst) ? levelFor(worst) : 'ok';
@@ -79,6 +77,16 @@ export function Controls() {
     } finally {
       busy.value = false;
     }
+  };
+
+  const doReset = async () => {
+    const { ok, checked } = await askConfirm({
+      title: 'Reset to defaults?',
+      body: 'Sheet size, orientation, grid, spacing and colors go back to their defaults.',
+      confirmLabel: 'Reset',
+      checkbox: photos.value.length ? { label: 'Also remove all photos' } : undefined,
+    });
+    if (ok) resetToDefaults(checked);
   };
 
   return (
@@ -116,15 +124,6 @@ export function Controls() {
 
       <Stepper label="Rows" value={grid.value.rows} onChange={(v) => (rowsOverride.value = v)} />
       <Stepper label="Columns" value={grid.value.cols} onChange={(v) => (colsOverride.value = v)} />
-      {(rowsOverride.value || colsOverride.value) && (
-        <button
-          class="link"
-          onClick={() => ((rowsOverride.value = null), (colsOverride.value = null))}
-        >
-          Reset grid to auto
-        </button>
-      )}
-
       <Slider label="Gutter" sig={gutterIn} />
       <Slider label="Margin" sig={marginIn} />
       <div class="row">
@@ -154,27 +153,10 @@ export function Controls() {
         </label>
       </div>
 
-      {sel ? (
-        <div class="row">
-          <span>Selected photo</span>
-          <button
-            onClick={() =>
-              editPhoto(sel.id, {
-                placement: {
-                  ...sel.placement,
-                  mode: sel.placement.mode === 'fill' ? 'fit' : 'fill',
-                },
-              })
-            }
-          >
-            {sel.placement.mode === 'fill' ? 'Fill → Fit' : 'Fit → Fill'}
-          </button>
-          <button onClick={() => removePhoto(sel.id)}>Remove</button>
-        </div>
-      ) : (
-        photos.value.length > 0 && (
-          <small>Drag to reframe, pinch to zoom, hold to lift and move a photo.</small>
-        )
+      {photos.value.length > 0 && (
+        <small class="touch-hint">
+          Drag to reframe, pinch to zoom, hold to lift and move a photo.
+        </small>
       )}
 
       {worstLevel !== 'ok' && (
@@ -186,6 +168,10 @@ export function Controls() {
         </p>
       )}
       {notice.value && <p class="warning low">{notice.value}</p>}
+
+      <button class="link" onClick={doReset}>
+        Reset to defaults
+      </button>
 
       <button
         class="btn primary big"
