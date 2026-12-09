@@ -1,0 +1,133 @@
+.collage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+}
+.collage h1 {
+  font-size: 18px;
+  margin: 0;
+}
+.empty {
+  color: var(--muted);
+  margin: 0;
+}
+.preview {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 45dvh;
+  overflow: hidden;
+}
+.sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 14px #0003;
+  background: #fff;
+}
+.cell {
+  position: absolute;
+  touch-action: none;
+  cursor: grab;
+  outline: 1px dashed transparent;
+}
+.cell.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  background: var(--warn);
+}
+.badge.low {
+  background: var(--danger);
+}
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: calc(var(--safe-b) + 12px);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.row > span:first-child {
+  min-width: 72px;
+}
+.row input[type='range'] {
+  flex: 1;
+  min-width: 120px;
+}
+.row output {
+  min-width: 56px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.controls button,
+.btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+.controls button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.seg {
+  display: flex;
+  gap: 6px;
+}
+.btn.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  display: inline-block;
+}
+.btn.big {
+  padding: 14px;
+  font-size: 16px;
+}
+.controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.link {
+  align-self: flex-start;
+  background: none !important;
+  border: 0 !important;
+  color: var(--accent);
+  padding: 0 !important;
+}
+.warning {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #92400e;
+}
+.warning.low {
+  background: #fee2e2;
+  color: #991b1b;
+}
+small {
+  color: var(--muted);
+}

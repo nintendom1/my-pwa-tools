@@ -1,0 +1,26 @@
+# my-pwa-tools
+
+Small, private, offline-first tools that run in any browser and install like an app: no accounts, no servers, your files never leave your device.
+
+## Tools
+
+- **Photo Collage**: arrange photos on a 4x6 or 8x10 print sheet, check resolution, export a 300 dpi JPEG.
+
+## Develop
+
+```sh
+npm install      # also installs git hooks (lefthook)
+npm run dev
+```
+
+Requires Node 22+ and [gitleaks](https://github.com/gitleaks/gitleaks) (`winget install gitleaks` or `brew install gitleaks`).
+
+Private leak protection: copy `.gitleaks.local.toml.example` to `.gitleaks.local.toml` (gitignored) and add your own name/email patterns. Optionally store the same regexes (one per line) in a `PRIVATE_PATTERNS` repository secret for CI. In GitHub settings enable "Keep my email private" and "Block command line pushes that expose my email".
+
+## Docs
+
+- [Tool guidelines](docs/tool-guidelines.md): the PWA-compatibility contract for every tool
+- [Architecture](docs/architecture.md)
+- [CLAUDE.md](CLAUDE.md): conventions for agents and contributors
+
+Deploys to GitHub Pages from `main` (Settings → Pages → Source: GitHub Actions).

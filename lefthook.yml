@@ -1,0 +1,25 @@
+pre-commit:
+  parallel: true
+  commands:
+    gitleaks:
+      run: node scripts/run-gitleaks.mjs
+    identity:
+      run: node scripts/check-identity.mjs --current
+    format:
+      glob: '*.{ts,tsx,js,mjs,json,css,md,yml,html}'
+      run: npx prettier --check {staged_files}
+    lint:
+      glob: '*.{ts,tsx,js,mjs}'
+      run: npx eslint {staged_files}
+
+commit-msg:
+  commands:
+    commitlint:
+      run: npx commitlint --edit {1}
+
+pre-push:
+  commands:
+    identity:
+      run: node scripts/check-identity.mjs --unpushed
+    check:
+      run: npm run typecheck && npm test
