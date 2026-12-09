@@ -1,0 +1,25 @@
+Third-party notices for my-pwa-tools
+
+This app's own code is Copyright (c) 2026 nintendom1. All rights reserved.
+It ships with the open-source libraries below, each under its own licence.
+Full licence texts are available at the links given.
+
+MIT licence (https://opensource.org/license/mit)
+  preact 11.3.0                 https://github.com/preactjs/preact
+  @preact/signals 2.11.4        https://github.com/preactjs/signals
+  @use-gesture/vanilla 10.3.1   https://github.com/pmndrs/use-gesture
+  motion 15.0.2                 https://github.com/motiondivision/motion
+  workbox-window 7.4.1          https://github.com/googlechrome/workbox
+  workbox (service worker)      https://github.com/googlechrome/workbox
+
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+  idb-keyval 6.3.0              https://github.com/jakearchibald/idb-keyval
+
+GNU Lesser General Public License v3.0 (https://www.gnu.org/licenses/lgpl-3.0.html)
+  libheif-js 1.23.7             https://github.com/catdad-experiments/libheif-js
+  libheif (compiled into it)    https://github.com/strukturag/libheif
+
+  The HEIC decoder is a separate file (assets/heic.worker-*.js) that is downloaded only
+  when a HEIC photo needs converting and the browser cannot decode HEIC itself. It is not
+  merged into the app's main code, so it can be replaced by a modified build of the
+  library. Source code for libheif-js and libheif is available at the addresses above.

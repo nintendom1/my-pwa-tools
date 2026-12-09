@@ -17,7 +17,13 @@ Requires Node 22+ and [gitleaks](https://github.com/gitleaks/gitleaks) (`winget 
 
 Private leak protection: copy `.gitleaks.local.toml.example` to `.gitleaks.local.toml` (gitignored) and add your own name/email patterns. Optionally store the same regexes (one per line) in a `PRIVATE_PATTERNS` repository secret for CI. In GitHub settings enable "Keep my email private" and "Block command line pushes that expose my email".
 
+## Licence
+
+Copyright (c) 2026 nintendom1. All rights reserved. No licence is granted to copy, modify or redistribute this code.
+
 ## Third-party
+
+The libraries shipped with the app and their licences are listed in [public/THIRD_PARTY_NOTICES.txt](public/THIRD_PARTY_NOTICES.txt) (also served at `/THIRD_PARTY_NOTICES.txt`).
 
 - HEIC support uses [libheif](https://github.com/strukturag/libheif) via `libheif-js` (LGPL-3.0), loaded on demand only in browsers that can't decode HEIC themselves.
 
