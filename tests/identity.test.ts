@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs script without types
-import { violation } from '../scripts/check-identity.mjs';
+import { privatePatterns, violation } from '../scripts/check-identity.mjs';
 
 describe('identity check', () => {
   it('rejects personal-mail addresses', () => {
@@ -18,5 +18,18 @@ describe('identity check', () => {
 
   it('applies private patterns', () => {
     expect(violation('Jane Doe', 'jd@corp.example', [/jane doe/i])).toMatch(/private/);
+  });
+});
+
+describe('private patterns', () => {
+  it('accepts the gitleaks-style (?i) prefix and matches case-insensitively', () => {
+    const [re] = privatePatterns({ PRIVATE_PATTERNS: '(?i)abc\\.test' }, 'missing.toml');
+    expect(violation('x', 'ABC.test', [re])).toMatch(/private/);
+  });
+
+  it('reports an invalid pattern without echoing it', () => {
+    expect(() => privatePatterns({ PRIVATE_PATTERNS: '(unclosed-secret' }, 'missing.toml')).toThrow(
+      /pattern #1/,
+    );
   });
 });

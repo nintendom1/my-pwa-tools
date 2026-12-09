@@ -21,7 +21,15 @@ export function privatePatterns(env = process.env, localToml = '.gitleaks.local.
       if (m[1]) patterns.push(m[1]);
     }
   }
-  return patterns.map((p) => new RegExp(p, 'i'));
+  return patterns.map((p, i) => {
+    try {
+      // gitleaks (Go) allows a leading (?i); JS expresses it with the flag we already pass.
+      return new RegExp(p.replace(/^\(\?i\)/, ''), 'i');
+    } catch {
+      // Never echo the pattern: it is private.
+      throw new Error(`identity: private pattern #${i + 1} is not a valid JS regular expression`);
+    }
+  });
 }
 
 /** Returns a reason string if the identity is not allowed, otherwise null. */
@@ -32,7 +40,8 @@ export function violation(name, email, extra = []) {
   return null;
 }
 
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const git = (...args) =>
+  execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
 function identities(mode, range) {
   if (mode === '--current') {
