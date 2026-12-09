@@ -62,16 +62,8 @@ export async function exportJpeg(): Promise<File> {
   return new File([bytes as BlobPart], name, { type: 'image/jpeg' });
 }
 
-/** Share sheet on iOS (Save Image to Photos); download elsewhere. */
-export async function saveFile(file: File): Promise<void> {
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return;
-    } catch (e) {
-      if ((e as DOMException).name === 'AbortError') return;
-    }
-  }
+/** Plain download: the browser saves the JPEG to its downloads folder (Files on iOS). */
+export function downloadFile(file: File): void {
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;

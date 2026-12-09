@@ -17,7 +17,7 @@ import {
   history,
 } from '../state';
 import { editPhoto, pickPhotos, redo, removePhoto, undo } from '../actions';
-import { exportJpeg, saveFile } from '../export/export';
+import { exportJpeg, downloadFile } from '../export/export';
 import { levelFor } from '../quality/dpi';
 import { dpiOf } from './Preview';
 
@@ -73,7 +73,7 @@ export function Controls() {
     busy.value = true;
     notice.value = '';
     try {
-      await saveFile(await exportJpeg());
+      downloadFile(await exportJpeg());
     } catch (e) {
       notice.value = `Export failed: ${(e as Error).message}`;
     } finally {

@@ -5,7 +5,7 @@
 - **Routing:** hash routes (`#/tools/<id>`) so GitHub Pages never 404s on refresh.
 - **State:** `@preact/signals`. Collage autosaves to IndexedDB via `idb-keyval`.
 - **Gesture rule:** the global swipe ignores any element inside `[data-gesture="capture"]`, except a 20px strip at the left edge, which always opens the drawer.
-- **Collage export:** rendered at 300 dpi on a canvas from the original photos, encoded as sRGB JPEG, kept under 5 MB by lowering quality, JFIF density patched to 300 dpi, then shared via the Web Share API (download fallback).
+- **Collage export:** rendered at 300 dpi on a canvas from the original photos, encoded as sRGB JPEG, kept under 5 MB by lowering quality, JFIF density patched to 300 dpi, then downloaded as a file.
 - **Collage interactions:** a drag in a slot reframes the photo; holding for 700 ms (`LIFT_MS` in `ui/lift.ts`) lifts it so it can be dropped on another slot to swap or on an empty slot to move to the end. Desktop also has a grip handle that lifts immediately. Files dragged in from outside the browser, and pasted images, are handled in `ui/useExternalDrop.ts` (drop anywhere appends; one file on a filled slot replaces it).
 - **Undo/redo:** `history.ts` keeps up to 20 snapshots of the photo list. Snapshots are references (state is replaced immutably), so no photo data is copied; removed photos' previews are regenerated from their blob on undo.
 - **Preview drawing:** redraws are coalesced to one per animation frame.
