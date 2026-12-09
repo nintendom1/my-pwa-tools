@@ -35,6 +35,16 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg}'],
+        // The HEIC decoder is ~2 MB and rarely needed: don't precache it for everyone,
+        // cache it the first time it is used so HEIC still works offline afterwards.
+        globIgnores: ['**/heic.worker-*.js'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => /\/heic\.worker-[^/]*\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'heic-decoder' },
+          },
+        ],
       },
     }),
   ],

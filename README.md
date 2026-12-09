@@ -4,7 +4,7 @@ Small, private, offline-first tools that run in any browser and install like an 
 
 ## Tools
 
-None yet. The app shell is in place and tools are added one at a time.
+- **Photo Collage**: arrange photos on a 4x6 or 8x10 print sheet, check resolution, export a 300 dpi JPEG.
 
 ## Develop
 
@@ -24,6 +24,8 @@ Copyright (c) 2026 nintendom1. All rights reserved. No licence is granted to cop
 ## Third-party
 
 The libraries shipped with the app and their licences are listed in [public/THIRD_PARTY_NOTICES.txt](public/THIRD_PARTY_NOTICES.txt) (also served at `/THIRD_PARTY_NOTICES.txt`).
+
+- HEIC support uses [libheif](https://github.com/strukturag/libheif) via `libheif-js` (LGPL-3.0), loaded on demand only in browsers that can't decode HEIC themselves.
 
 ## Docs
 
