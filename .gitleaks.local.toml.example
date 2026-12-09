@@ -1,0 +1,14 @@
+# Copy to .gitleaks.local.toml (gitignored) and fill in YOUR private patterns.
+# Never commit real values. Agents must not fill this file in.
+[extend]
+path = ".gitleaks.toml"
+
+[[rules]]
+id = "private-real-name"
+description = "Owner real name (full name, whole words, case-sensitive)"
+regex = '''\bFirst Last\b'''
+
+[[rules]]
+id = "private-email"
+description = "Owner personal email"
+regex = '''(?i)your\.address@example\.invalid'''

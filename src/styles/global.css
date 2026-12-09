@@ -1,0 +1,177 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    16px/1.4 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.shell {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.shell-main {
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--safe-t) + 64px) calc(var(--safe-r) + 16px) var(--safe-b)
+    calc(var(--safe-l) + 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.hamburger {
+  position: absolute;
+  z-index: 20;
+  top: calc(var(--safe-t) + 10px);
+  left: calc(var(--safe-l) + 12px);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.hamburger span,
+.hamburger span::before,
+.hamburger span::after {
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+  content: '';
+}
+.hamburger span {
+  position: relative;
+}
+.hamburger span::before {
+  position: absolute;
+  top: -6px;
+}
+.hamburger span::after {
+  position: absolute;
+  top: 6px;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+.drawer {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--drawer-w);
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  padding: calc(var(--safe-t) + 16px) 12px calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transform: translate3d(-100%, 0, 0);
+  will-change: transform;
+}
+.drawer h2 {
+  margin: 8px 8px 12px;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.drawer-footer {
+  margin-top: auto; /* reserved for a future Settings button */
+}
+.tool-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.tool-link[aria-current='page'] {
+  background: var(--surface);
+  font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+  .hamburger {
+    display: none;
+  }
+  .scrim {
+    display: none;
+  }
+  .drawer {
+    transform: none !important;
+    will-change: auto;
+    position: absolute;
+  }
+  .shell.sidebar-open .shell-main {
+    left: var(--sidebar-w);
+  }
+  .shell:not(.sidebar-open) .drawer {
+    display: none;
+  }
+  .shell:not(.sidebar-open) .hamburger {
+    display: grid;
+  }
+  .drawer {
+    width: var(--sidebar-w);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.collapse {
+  display: none;
+  float: right;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 18px;
+  color: var(--muted);
+}
+@media (min-width: 1024px) {
+  .collapse {
+    display: inline;
+  }
+}

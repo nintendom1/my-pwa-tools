@@ -1,0 +1,26 @@
+:root {
+  --bg: #ffffff;
+  --fg: #111418;
+  --muted: #6b7280;
+  --surface: #f4f5f7;
+  --border: #e3e5e9;
+  --accent: #2563eb;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --drawer-w: min(82vw, 320px);
+  --sidebar-w: 280px;
+  --radius: 14px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101214;
+    --fg: #f1f2f4;
+    --muted: #9aa0a8;
+    --surface: #1b1e22;
+    --border: #2a2e34;
+  }
+}

@@ -1,0 +1,29 @@
+name: Gitleaks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      PRIVATE_PATTERNS: ${{ secrets.PRIVATE_PATTERNS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+      # Optional backstop for private name/email patterns: set the PRIVATE_PATTERNS Actions secret
+      # (newline-separated regexes). Skipped when the secret is absent.
+      - name: Private patterns
+        if: env.PRIVATE_PATTERNS != ''
+        run: |
+          if git grep -n -i -E -f <(printf '%s\n' "$PRIVATE_PATTERNS") -- . ':!package-lock.json' >/dev/null; then
+            echo "A private pattern matched tracked content."; exit 1
+          fi
+          node scripts/check-identity.mjs --range "origin/${{ github.base_ref || 'main' }}..HEAD"
