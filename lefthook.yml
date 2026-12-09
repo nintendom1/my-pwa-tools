@@ -19,6 +19,8 @@ commit-msg:
 
 pre-push:
   commands:
+    gitleaks:
+      run: node scripts/run-gitleaks.mjs --push
     identity:
       run: node scripts/check-identity.mjs --unpushed
     check:

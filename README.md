@@ -15,11 +15,13 @@ npm run dev
 
 Requires Node 22+ and [gitleaks](https://github.com/gitleaks/gitleaks) (`winget install gitleaks` or `brew install gitleaks`).
 
-Private leak protection: copy `.gitleaks.local.toml.example` to `.gitleaks.local.toml` (gitignored) and add your own name/email patterns. Optionally store the same regexes (one per line) in a `PRIVATE_PATTERNS` repository secret for CI. In GitHub settings enable "Keep my email private" and "Block command line pushes that expose my email".
+Private leak protection: copy `.gitleaks.local.toml.example` to `.gitleaks.local.toml` (gitignored) and add your own name/email patterns. Those private patterns are checked only on your machine. In GitHub settings enable "Keep my email private" and "Block command line pushes that expose my email".
 
 ## Licence
 
 Copyright (c) 2026 nintendom1. All rights reserved. No licence is granted to copy, modify or redistribute this code.
+
+Gitleaks runs on every commit (staged changes), every push (unpushed commits), every pull request, every merge to `main` and weekly over the full history. `main` requires a green `scan`. Dependabot PRs skip it.
 
 ## Third-party
 

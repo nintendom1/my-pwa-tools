@@ -3,13 +3,19 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    # Weekly full-history rescan so newly released gitleaks rules also check old commits.
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   scan:
+    # Dependabot PRs and their squash merges only bump versions; the weekly scan still covers them.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.head_commit.author.name != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    env:
-      PRIVATE_PATTERNS: ${{ secrets.PRIVATE_PATTERNS }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -18,12 +24,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
-      # Optional backstop for private name/email patterns: set the PRIVATE_PATTERNS Actions secret
-      # (newline-separated regexes). Skipped when the secret is absent.
-      - name: Private patterns
-        if: env.PRIVATE_PATTERNS != ''
-        run: |
-          if git grep -n -i -E -f <(printf '%s\n' "$PRIVATE_PATTERNS") -- . ':!package-lock.json' >/dev/null; then
-            echo "A private pattern matched tracked content."; exit 1
-          fi
-          node scripts/check-identity.mjs --range "origin/${{ github.base_ref || 'main' }}..HEAD"
+          # Keep in step with the version you run locally (`gitleaks version`).
+          GITLEAKS_VERSION: 8.30.1
+# Private name/email patterns are checked only by the local hooks (.gitleaks.local.toml).
