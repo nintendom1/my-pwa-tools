@@ -17,6 +17,10 @@ Requires Node 22+ and [gitleaks](https://github.com/gitleaks/gitleaks) (`winget 
 
 Private leak protection: copy `.gitleaks.local.toml.example` to `.gitleaks.local.toml` (gitignored) and add your own name/email patterns. Optionally store the same regexes (one per line) in a `PRIVATE_PATTERNS` repository secret for CI. In GitHub settings enable "Keep my email private" and "Block command line pushes that expose my email".
 
+## Third-party
+
+- HEIC support uses [libheif](https://github.com/strukturag/libheif) via `libheif-js` (LGPL-3.0), loaded on demand only in browsers that can't decode HEIC themselves.
+
 ## Docs
 
 - [Tool guidelines](docs/tool-guidelines.md): the PWA-compatibility contract for every tool

@@ -1,5 +1,6 @@
 import { defaultPlacement } from './layout/fit';
-import type { Photo } from './state';
+import { heicToJpeg, looksLikeHeic } from './heic/heic';
+import { notice, type Photo } from './state';
 
 const PREVIEW_MAX = 1600;
 
@@ -42,7 +43,16 @@ export async function readPhoto(
   file: File,
 ): Promise<{ photo: Photo; preview: ImageBitmap } | null> {
   try {
-    const full = await decode(file);
+    let source: File = file;
+    let full: ImageBitmap;
+    try {
+      full = await decode(file); // Safari and iOS decode HEIC natively
+    } catch (err) {
+      if (!(await looksLikeHeic(file))) throw err;
+      notice.value = 'Converting HEIC… (the first time also downloads the decoder)';
+      source = await heicToJpeg(file);
+      full = await decode(source);
+    }
     const { width: w, height: h } = full;
     const size = previewSize(w, h);
     let preview = full;
@@ -61,7 +71,7 @@ export async function readPhoto(
     return {
       photo: {
         id: crypto.randomUUID(),
-        blob: file,
+        blob: source,
         w,
         h,
         rotation: 0,
@@ -70,6 +80,6 @@ export async function readPhoto(
       preview,
     };
   } catch {
-    return null; // unsupported format (e.g. HEIC outside Safari)
+    return null; // unsupported or corrupt file
   }
 }

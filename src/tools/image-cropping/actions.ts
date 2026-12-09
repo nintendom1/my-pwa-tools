@@ -142,7 +142,7 @@ export async function intakeFiles(files: Iterable<File>): Promise<void> {
 export function pickPhotos(): void {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = 'image/*';
+  input.accept = 'image/*,.heic,.heif';
   input.multiple = true;
   input.onchange = () => {
     if (input.files?.length) void intakeFiles(Array.from(input.files));

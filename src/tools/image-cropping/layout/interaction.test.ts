@@ -99,3 +99,16 @@ describe('history', () => {
     expect(get()).toBe('c'); // only the last 3 steps can be undone
   });
 });
+
+describe('heic detection', () => {
+  const file = (head: string) => new Blob([new Uint8Array([0, 0, 0, 24]), head, new Uint8Array(8)]);
+
+  it('recognises HEIC/HEIF brands by file header, whatever the file name or type', async () => {
+    const { looksLikeHeic } = await import('../heic/heic');
+    expect(await looksLikeHeic(file('ftypheic'))).toBe(true);
+    expect(await looksLikeHeic(file('ftypmif1'))).toBe(true);
+    expect(await looksLikeHeic(file('ftypavif'))).toBe(false); // AVIF decodes natively
+    expect(await looksLikeHeic(new Blob(['\xff\xd8\xff\xe0 not heic at all']))).toBe(false);
+    expect(await looksLikeHeic(new Blob([]))).toBe(false);
+  });
+});
