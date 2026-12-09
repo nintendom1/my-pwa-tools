@@ -1,5 +1,17 @@
-import { computeDraw } from '../layout/fit';
+import { computeDraw, type Placement } from '../layout/fit';
+import { effectiveSize, toOriginalRect, type Rotation } from '../layout/rotate';
 import { cutLines, type Rect } from '../layout/grid';
+
+export interface RenderItem {
+  source: CanvasImageSource;
+  /** Original photo size in pixels (before rotation). */
+  w: number;
+  h: number;
+  rotation: Rotation;
+  placement: Placement;
+  /** Draw a faint placeholder instead of the photo (while it is lifted). */
+  hidden?: boolean;
+}
 
 export interface RenderInput {
   sheet: { w: number; h: number };
@@ -10,17 +22,11 @@ export interface RenderInput {
   gutter: number;
   color: string;
   cutMarks: boolean;
-  items: {
-    source: CanvasImageSource;
-    w: number;
-    h: number;
-    placement: Parameters<typeof computeDraw>[0];
-  }[];
+  /** One entry per cell, null where a photo is not available yet. */
+  items: (RenderItem | null)[];
 }
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-
-type Item = RenderInput['items'][number];
 
 export function drawBackground(ctx: Ctx, input: RenderInput, ppi: number): void {
   ctx.fillStyle = input.color;
@@ -28,29 +34,38 @@ export function drawBackground(ctx: Ctx, input: RenderInput, ppi: number): void 
 }
 
 /** Draws one photo into cell `i`. `source` may be a downscaled preview of the `w` x `h` original. */
-export function drawItem(ctx: Ctx, input: RenderInput, i: number, it: Item, ppi: number): void {
+export function drawItem(
+  ctx: Ctx,
+  input: Pick<RenderInput, 'rects'>,
+  i: number,
+  it: RenderItem,
+  ppi: number,
+): void {
   const r = input.rects[i];
   if (!r) return;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  const d = computeDraw(it.placement, it.w, it.h, r.w * ppi, r.h * ppi);
-  const src = it.source as { width: number; height: number };
-  const k = src.width / it.w;
   ctx.save();
   ctx.beginPath();
   ctx.rect(r.x * ppi, r.y * ppi, r.w * ppi, r.h * ppi);
   ctx.clip();
-  ctx.drawImage(
-    it.source,
-    d.sx * k,
-    d.sy * k,
-    d.sw * k,
-    d.sh * k,
-    r.x * ppi + d.dx,
-    r.y * ppi + d.dy,
-    d.dw,
-    d.dh,
-  );
+  if (it.hidden) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+    ctx.fillRect(r.x * ppi, r.y * ppi, r.w * ppi, r.h * ppi);
+    ctx.restore();
+    return;
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const eff = effectiveSize(it.w, it.h, it.rotation);
+  // The draw rectangle is computed in the rotated frame, then mapped back onto the original.
+  const d = computeDraw(it.placement, eff.w, eff.h, r.w * ppi, r.h * ppi);
+  const o = toOriginalRect({ x: d.sx, y: d.sy, w: d.sw, h: d.sh }, it.w, it.h, it.rotation);
+  const k = (it.source as { width: number }).width / it.w;
+  const quarter = it.rotation === 90 || it.rotation === 270;
+  const dw = quarter ? d.dh : d.dw; // destination size before the canvas rotation
+  const dh = quarter ? d.dw : d.dh;
+  ctx.translate(r.x * ppi + d.dx + d.dw / 2, r.y * ppi + d.dy + d.dh / 2);
+  ctx.rotate((it.rotation * Math.PI) / 180);
+  ctx.drawImage(it.source, o.x * k, o.y * k, o.w * k, o.h * k, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
 }
 
@@ -78,6 +93,6 @@ export function drawCutMarks(ctx: Ctx, input: RenderInput, ppi: number): void {
 /** Draws the whole sheet at `ppi` pixels per inch. */
 export function renderSheet(ctx: Ctx, input: RenderInput, ppi: number): void {
   drawBackground(ctx, input, ppi);
-  input.items.forEach((it, i) => drawItem(ctx, input, i, it, ppi));
+  input.items.forEach((it, i) => it && drawItem(ctx, input, i, it, ppi));
   drawCutMarks(ctx, input, ppi);
 }

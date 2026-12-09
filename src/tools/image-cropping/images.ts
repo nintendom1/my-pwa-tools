@@ -1,5 +1,5 @@
 import { defaultPlacement } from './layout/fit';
-import { photos, previews, type Photo } from './state';
+import type { Photo } from './state';
 
 const PREVIEW_MAX = 1600;
 
@@ -24,27 +24,52 @@ export async function decode(blob: Blob, size?: { w: number; h: number }): Promi
   }
 }
 
-export async function makePreview(blob: Blob, w: number, h: number): Promise<ImageBitmap> {
+const previewSize = (w: number, h: number) => {
   const scale = Math.min(1, PREVIEW_MAX / Math.max(w, h));
-  return decode(blob, { w: Math.round(w * scale), h: Math.round(h * scale) });
+  return { w: Math.round(w * scale), h: Math.round(h * scale) };
+};
+
+/** Preview straight from a file; used when restoring or regenerating after undo. */
+export function makePreview(blob: Blob, w: number, h: number): Promise<ImageBitmap> {
+  return decode(blob, previewSize(w, h));
 }
 
-export async function addFiles(files: FileList | File[]): Promise<number> {
-  const added: Photo[] = [];
-  let failed = 0;
-  for (const file of Array.from(files)) {
-    try {
-      // Decode once to learn the oriented size, then keep only a small preview.
-      const full = await decode(file);
-      const { width: w, height: h } = full;
-      full.close();
-      const id = crypto.randomUUID();
-      previews.set(id, await makePreview(file, w, h));
-      added.push({ id, blob: file, w, h, placement: defaultPlacement() });
-    } catch {
-      failed++; // unsupported format (e.g. HEIC outside Safari)
+export const isImageFile = (f: File) =>
+  f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(f.name);
+
+/** Decodes the file once and derives the preview from that bitmap. Null if unreadable. */
+export async function readPhoto(
+  file: File,
+): Promise<{ photo: Photo; preview: ImageBitmap } | null> {
+  try {
+    const full = await decode(file);
+    const { width: w, height: h } = full;
+    const size = previewSize(w, h);
+    let preview = full;
+    if (size.w < w) {
+      try {
+        preview = await createImageBitmap(full, {
+          resizeWidth: size.w,
+          resizeHeight: size.h,
+          resizeQuality: 'high',
+        });
+        full.close();
+      } catch {
+        /* keep the full-size bitmap as the preview */
+      }
     }
+    return {
+      photo: {
+        id: crypto.randomUUID(),
+        blob: file,
+        w,
+        h,
+        rotation: 0,
+        placement: defaultPlacement(),
+      },
+      preview,
+    };
+  } catch {
+    return null; // unsupported format (e.g. HEIC outside Safari)
   }
-  photos.value = [...photos.value, ...added];
-  return failed;
 }

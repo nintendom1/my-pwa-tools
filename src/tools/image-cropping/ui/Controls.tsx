@@ -12,11 +12,11 @@ import {
   cutMarks,
   unitMm,
   selected,
-  updatePhoto,
-  removePhoto,
   rects,
+  notice,
+  history,
 } from '../state';
-import { addFiles } from '../images';
+import { editPhoto, pickPhotos, redo, removePhoto, undo } from '../actions';
 import { exportJpeg, saveFile } from '../export/export';
 import { levelFor } from '../quality/dpi';
 import { dpiOf } from './Preview';
@@ -64,27 +64,18 @@ function Stepper({
 
 export function Controls() {
   const busy = useSignal(false);
-  const note = useSignal('');
   const sel = photos.value.find((p) => p.id === selected.value);
   const dpis = photos.value.map((p, i) => (rects.value[i] ? dpiOf(p, rects.value[i]!) : Infinity));
   const worst = dpis.length ? Math.min(...dpis) : Infinity;
   const worstLevel = Number.isFinite(worst) ? levelFor(worst) : 'ok';
 
-  const onPick = async (e: Event) => {
-    const input = e.currentTarget as HTMLInputElement;
-    if (!input.files?.length) return;
-    const failed = await addFiles(input.files);
-    note.value = failed ? `${failed} file(s) could not be read (try JPEG/PNG).` : '';
-    input.value = '';
-  };
-
   const doExport = async () => {
     busy.value = true;
-    note.value = '';
+    notice.value = '';
     try {
       await saveFile(await exportJpeg());
     } catch (e) {
-      note.value = `Export failed: ${(e as Error).message}`;
+      notice.value = `Export failed: ${(e as Error).message}`;
     } finally {
       busy.value = false;
     }
@@ -93,10 +84,17 @@ export function Controls() {
   return (
     <section class="controls">
       <div class="row">
-        <label class="btn primary">
+        <button class="btn primary" onClick={pickPhotos}>
           Add photos
-          <input type="file" accept="image/*" multiple hidden onChange={onPick} />
-        </label>
+        </button>
+        <div class="seg">
+          <button aria-label="Undo" disabled={!history.canUndo.value} onClick={undo}>
+            ↶
+          </button>
+          <button aria-label="Redo" disabled={!history.canRedo.value} onClick={redo}>
+            ↷
+          </button>
+        </div>
         <div class="seg">
           {(['4x6', '8x10'] as const).map((k) => (
             <button
@@ -161,7 +159,7 @@ export function Controls() {
           <span>Selected photo</span>
           <button
             onClick={() =>
-              updatePhoto(sel.id, {
+              editPhoto(sel.id, {
                 placement: {
                   ...sel.placement,
                   mode: sel.placement.mode === 'fill' ? 'fit' : 'fill',
@@ -172,10 +170,11 @@ export function Controls() {
             {sel.placement.mode === 'fill' ? 'Fill → Fit' : 'Fit → Fill'}
           </button>
           <button onClick={() => removePhoto(sel.id)}>Remove</button>
-          <small>Tap another cell to swap.</small>
         </div>
       ) : (
-        photos.value.length > 1 && <small>Tap a photo to select it; drag/pinch to reframe.</small>
+        photos.value.length > 0 && (
+          <small>Drag to reframe, pinch to zoom, hold to lift and move a photo.</small>
+        )
       )}
 
       {worstLevel !== 'ok' && (
@@ -186,7 +185,7 @@ export function Controls() {
           when printed (lowest {Math.round(worst)} dpi, 300 is ideal).
         </p>
       )}
-      {note.value && <p class="warning low">{note.value}</p>}
+      {notice.value && <p class="warning low">{notice.value}</p>}
 
       <button
         class="btn primary big"

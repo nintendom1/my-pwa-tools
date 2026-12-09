@@ -10,7 +10,7 @@ import {
   sheetKind,
   landscape,
 } from '../state';
-import { drawBackground, drawCutMarks, drawItem } from './render';
+import { drawBackground, drawCutMarks, drawItem, type RenderInput } from './render';
 import { decode } from '../images';
 import { encodeUnderCap, setJpegDpi } from './jpeg';
 
@@ -33,14 +33,20 @@ export async function exportJpeg(): Promise<File> {
     gutter: gutterIn.value,
     color: borderColor.value,
     cutMarks: cutMarks.value,
-    items: [],
+    items: [] as RenderInput['items'],
   };
   drawBackground(ctx, input, EXPORT_DPI);
   // Decode one original at a time so memory stays flat even with many 12MP photos.
   for (const [i, p] of photos.value.entries()) {
     const bmp = await decode(p.blob);
     try {
-      drawItem(ctx, input, i, { source: bmp, w: p.w, h: p.h, placement: p.placement }, EXPORT_DPI);
+      drawItem(
+        ctx,
+        input,
+        i,
+        { source: bmp, w: p.w, h: p.h, rotation: p.rotation, placement: p.placement },
+        EXPORT_DPI,
+      );
     } finally {
       bmp.close();
     }

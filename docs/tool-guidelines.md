@@ -10,6 +10,7 @@ A tool must:
 - be lazy-loaded through `src/tools/registry.ts` so it costs nothing until opened
 - work on touch and mouse, mobile and desktop widths, and respect safe-area insets and `prefers-reduced-motion`
 - mark areas that handle their own drags (canvases, sliders, pan/zoom) with `data-gesture="capture"` so the global swipe-to-open-drawer gesture doesn't fight them
+- never rely on hover alone: anything shown on hover must also be reachable on touch (for example `@media (hover: none)`)
 - keep unit tests fast and focused on pure logic (see `CLAUDE.md`)
 
 To add a tool: create `src/tools/<id>/index.tsx` (default-export a component) and add an entry to the registry.

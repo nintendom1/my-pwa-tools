@@ -2,6 +2,7 @@ import { del, get, set } from 'idb-keyval';
 import { effect } from '@preact/signals';
 import {
   photos,
+  history,
   previews,
   sheetKind,
   landscape,
@@ -46,7 +47,7 @@ export async function restore(): Promise<void> {
       if (!blob) continue;
       previews.set(m.id, await makePreview(blob, m.w, m.h));
       persistedBlobs.add(m.id);
-      restored.push({ ...m, blob });
+      restored.push({ ...m, rotation: m.rotation ?? 0, blob });
     }
     sheetKind.value = s.sheetKind;
     landscape.value = s.landscape;
@@ -58,6 +59,7 @@ export async function restore(): Promise<void> {
     cutMarks.value = s.cutMarks;
     unitMm.value = s.mm;
     photos.value = restored;
+    history.clear();
   } catch {
     /* corrupted or unavailable storage: start fresh */
   }
@@ -86,7 +88,13 @@ export function startAutosave(): () => void {
   const dispose = effect(() => {
     const current = photos.value;
     const meta: Saved = {
-      photos: current.map((p) => ({ id: p.id, w: p.w, h: p.h, placement: p.placement })),
+      photos: current.map((p) => ({
+        id: p.id,
+        w: p.w,
+        h: p.h,
+        rotation: p.rotation,
+        placement: p.placement,
+      })),
       sheetKind: sheetKind.value,
       landscape: landscape.value,
       rows: rowsOverride.value,
