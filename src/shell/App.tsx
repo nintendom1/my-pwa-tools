@@ -56,7 +56,7 @@ export function App() {
             aria-label="Collapse sidebar"
             onClick={() => (sidebarCollapsed.value = true)}
           >
-            �
+            ‹
           </button>
         </h2>
         {tools.map((t) => (
