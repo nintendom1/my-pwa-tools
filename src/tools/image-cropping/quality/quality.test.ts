@@ -20,7 +20,8 @@ describe('jpeg', () => {
 
   it('patches existing JFIF density to 300 dpi', () => {
     const out = setJpegDpi(jfif, 300);
-    expect([out[11], out[12], out[13], out[14], out[15]]).toEqual([1, 1, 44, 1, 44]);
+    // JFIF APP0: version (11-12) untouched, units = dpi (13), X density (14-15), Y density (16-17)
+    expect(Array.from(out.slice(11, 18))).toEqual([jfif[11], jfif[12], 1, 1, 44, 1, 44]);
     expect(out.length).toBe(jfif.length);
   });
 
