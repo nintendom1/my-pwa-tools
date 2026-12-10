@@ -1,13 +1,20 @@
-:root {
+/* Theme follows the system. `data-theme` pins a subtree, which previews use. */
+:root,
+[data-theme='light'] {
   --bg: #ffffff;
   --fg: #111418;
   --muted: #6b7280;
   --surface: #f4f5f7;
   --border: #e3e5e9;
+  --tint: 255 255 255;
+  --glass: rgb(249 251 253 / 68%);
+  --glass-edge: rgb(156 163 175 / 35%);
+  --select: rgb(37 99 235 / 14%);
+}
+:root {
   --accent: #2563eb;
   --warn: #d97706;
   --danger: #dc2626;
-  --drawer-w: min(82vw, 320px);
   --sidebar-w: 280px;
   --radius: 14px;
   --safe-t: env(safe-area-inset-top, 0px);
@@ -22,5 +29,20 @@
     --muted: #9aa0a8;
     --surface: #1b1e22;
     --border: #2a2e34;
+    --tint: 16 18 20;
+    --glass: rgb(24 28 34 / 67%);
+    --glass-edge: rgb(156 163 175 / 28%);
+    --select: rgb(100 149 255 / 22%);
   }
+}
+[data-theme='dark'] {
+  --bg: #101214;
+  --fg: #f1f2f4;
+  --muted: #9aa0a8;
+  --surface: #1b1e22;
+  --border: #2a2e34;
+  --tint: 16 18 20;
+  --glass: rgb(24 28 34 / 67%);
+  --glass-edge: rgb(156 163 175 / 28%);
+  --select: rgb(100 149 255 / 22%);
 }

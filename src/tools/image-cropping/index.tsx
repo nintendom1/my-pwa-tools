@@ -26,7 +26,6 @@ export default function ImageCropping() {
 
   return (
     <div class="collage">
-      <h1>Photo Collage</h1>
       {photos.value.length === 0 && (
         <p class="empty">
           Add photos to lay them out on a 4x6 or 8x10 print sheet: tap +, drop files here, or paste.
