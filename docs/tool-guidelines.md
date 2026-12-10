@@ -14,3 +14,7 @@ A tool must:
 - keep unit tests fast and focused on pure logic (see `CLAUDE.md`)
 
 To add a tool: create `src/tools/<id>/index.tsx` (default-export a component) and add an entry to the registry.
+
+## Agent commands (optional)
+
+To let an AI agent drive a tool, add an `agent.ts` and register it (see `docs/mcp.md`). Change data first; change what the user sees only through `reveal()`.

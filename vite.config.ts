@@ -48,5 +48,8 @@ export default defineConfig({
       },
     }),
   ],
-  test: { environment: 'node', include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts', 'mcp/**/*.test.ts', 'tests/**/*.test.ts'],
+  },
 });

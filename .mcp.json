@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "my-pwa-tools": {
+      "command": "node",
+      "args": ["--import", "tsx", "mcp/server.ts", "--allow", "."]
+    }
+  }
+}

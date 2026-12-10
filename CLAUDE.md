@@ -12,6 +12,8 @@ Preact + Vite + TypeScript PWA hosting small client-side tools, deployed to GitH
 
 - `src/shell/` app shell: drawer, gestures, router
 - `src/tools/registry.ts` list of tools; each tool lives in `src/tools/<id>/` and is lazy-loaded
+- `src/tools/disk-analyzer/detect/categories/` one file per cleanup category, see `docs/disk-analyzer/adding-a-category.md`
+- `src/agent/` + `mcp/` let an AI agent drive the app in local dev (`docs/mcp.md`); view changes go through `src/agent/follow.ts`
 - `docs/` read `tool-guidelines.md` before adding or changing a tool
 
 ## Rules

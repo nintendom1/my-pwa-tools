@@ -15,5 +15,12 @@
     "noEmit": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["src", "scripts", "vite.config.ts", "playwright.config.ts", "commitlint.config.js"]
+  "include": [
+    "src",
+    "mcp",
+    "scripts",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "commitlint.config.js"
+  ]
 }

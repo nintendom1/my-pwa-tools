@@ -18,13 +18,20 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "inspect": "tsx scripts/inspect.ts",
+    "docs:rules": "tsx scripts/docs-rules.ts",
+    "mcp": "tsx mcp/server.ts",
+    "mcp:test": "tsx scripts/mcp-test.ts",
     "prepare": "lefthook install"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
     "@use-gesture/vanilla": "^10.3.1",
+    "dexie": "^4.4.7",
+    "echarts": "^6.1.0",
+    "hash-wasm": "^4.13.0",
     "idb-keyval": "^6.3.0",
     "libheif-js": "^1.23.7",
+    "lucide-preact": "^1.89.0",
     "motion": "^15.0.2",
     "preact": "^11.3.0"
   },
@@ -32,8 +39,10 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
     "lefthook": "^2.3.2",
@@ -45,6 +54,8 @@
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
-    "workbox-window": "^7.4.1"
+    "workbox-window": "^7.4.1",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
   }
 }

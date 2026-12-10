@@ -47,7 +47,7 @@ export function App() {
         <span />
       </button>
       <main class="shell-main">
-        <ToolHost id={currentToolId.value} />
+        <ToolHost key={currentToolId.value} id={currentToolId.value} />
       </main>
       <div ref={scrim} class="scrim" onClick={() => (drawerOpen.value = false)} />
       <nav ref={drawer} class="drawer" aria-label="Tools">
