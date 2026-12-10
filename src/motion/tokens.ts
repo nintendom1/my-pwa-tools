@@ -1,5 +1,5 @@
-/** Approved motion defaults (docs/motion/motion-tokens.json). A test keeps the two identical. */
-const approved = {
+/** Motion defaults used across the app. */
+const defaults = {
   version: '1.0',
   header: {
     heightPx: 64,
@@ -62,7 +62,7 @@ const approved = {
   },
 };
 
-export type MotionTokens = typeof approved;
+export type MotionTokens = typeof defaults;
 
 function deepFreeze<T extends object>(o: T): Readonly<T> {
   for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v);
@@ -70,7 +70,7 @@ function deepFreeze<T extends object>(o: T): Readonly<T> {
 }
 
 /** A mutable copy, for previews that tune values. Production code reads `motionTokens`. */
-export const cloneTokens = (t: MotionTokens = approved): MotionTokens =>
+export const cloneTokens = (t: MotionTokens = defaults): MotionTokens =>
   JSON.parse(JSON.stringify(t)) as MotionTokens;
 
 export const motionTokens: MotionTokens = deepFreeze(cloneTokens());

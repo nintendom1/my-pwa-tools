@@ -2,5 +2,3 @@ dist
 node_modules
 package-lock.json
 .inspect
-docs/motion/motion-reference.html
-docs/motion/motion-tokens.json

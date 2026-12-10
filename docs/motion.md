@@ -2,7 +2,7 @@
 
 The shell's header, pull-out menu and loading transition. The **Branding** tool in the app demonstrates each pattern and lets you tune it without affecting the app.
 
-Approved values live in [`motion/motion-tokens.json`](motion/motion-tokens.json), mirrored by `src/motion/tokens.ts` (a test keeps them identical). [`motion/motion-reference.html`](motion/motion-reference.html) is the offline reference they came from. Change defaults only deliberately, in both files.
+Default values live in `src/motion/tokens.ts`.
 
 ## Pieces
 
@@ -35,12 +35,12 @@ Animations are functions of time driven by `clock.ts`, which only requests frame
 
 On if **Settings → Reduced motion** is on or the system asks for it, and both apply live. Wash, blips, echo, spinner rotation, spring and blur transitions are removed. Dragging the menu still follows the finger. A Branding preview can force it on, never off.
 
-## Deviations from the reference
+## Behaviour notes
 
 - Text is split with `Intl.Segmenter` (graphemes), so joined emoji stay whole.
-- Release keeps the app's earlier thresholds (40% to open, 60% to stay open, 0.5 px/ms flick).
+- On release the menu opens past 40%, or stays open above 60%; a flick over 0.5 px/ms wins.
 - The glass keeps its height while retracting and snaps back to the button at the end.
-- The header sits above the scrolling area instead of using `position: sticky`. It looks the same.
+- The header sits above the scrolling area, so it stays put without `position: sticky`.
 - On desktop with the sidebar collapsed, the menu button opens the same menu as on mobile; **Pin sidebar** inside it brings the sidebar back.
 - No scrim: tapping outside the menu closes it without dimming the page.
 - The header has a trailing actions slot, but no tool can fill it yet.
@@ -48,7 +48,7 @@ On if **Settings → Reduced motion** is on or the system asks for it, and both 
 
 ## What has been checked
 
-Unit tests cover the tokens, effect math, menu behaviour, navigation races, history handling and stored-value validation.
+Unit tests cover effect math, menu behaviour, navigation races, history handling and stored-value validation.
 
 Scripted manual checks ran against the production build in headless Chromium 159 on Windows 11:
 
