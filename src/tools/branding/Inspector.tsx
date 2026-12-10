@@ -106,6 +106,7 @@ export function Inspector({
             </output>
             <input
               type="range"
+              aria-label={spec.label}
               min={spec.min}
               max={spec.max}
               step={spec.step}
@@ -122,6 +123,7 @@ export function Inspector({
           <output>{sim.latency}ms</output>
           <input
             type="range"
+            aria-label="Simulated load time"
             min={50}
             max={8000}
             step={50}

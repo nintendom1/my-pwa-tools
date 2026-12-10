@@ -1,5 +1,6 @@
 import { echoTotalMs } from '../../motion/echo';
 import { cascadeMs } from '../../motion/holo';
+import { springSettleMs } from '../../motion/spring';
 import type { FieldKey, MotionTokens } from '../../motion/tokens';
 
 export type EntryId =
@@ -32,16 +33,26 @@ export interface Entry {
 
 export const DEMO_ROWS = 5;
 
-const spring: FieldKey[] = ['springStiffness', 'springDamping', 'maxWidthPx', 'heightExpandMs'];
+/** Length of the opening half of the GlassMorph preview; closing takes as long again. */
+export const glassOpenMs = ({ menu: m }: MotionTokens): number =>
+  Math.max(700, springSettleMs(600, m.heightSpringStiffness, m.heightSpringDamping) + 200);
+
+const spring: FieldKey[] = [
+  'heightSpringStiffness',
+  'heightSpringDamping',
+  'springStiffness',
+  'springDamping',
+  'maxWidthPx',
+];
 
 const patterns: Entry[] = [
   {
     id: 'GlassMorph',
     title: 'GlassMorph',
-    description: 'The round menu button grows into a glass surface.',
+    description: 'The round menu button grows into a glass surface, then shrinks back.',
     usage: 'A control that expands into a panel from the same spot.',
     fields: [...spring, 'backdropBlurPx', 'paddingLeftPx', 'paddingRightPx'],
-    duration: () => 700,
+    duration: (t) => 2 * glassOpenMs(t),
   },
   {
     id: 'GesturePull',

@@ -3,9 +3,9 @@ import { blurTimeline } from './blur';
 import type { Clock } from './clock';
 import { echoFrame, echoTotalMs } from './echo';
 import { cascadeMs, glyphOpacity, segmentGraphemes, washFrame } from './holo';
-import { contentX } from './menuGeometry';
+import { buttonOpacity, contentX } from './menuGeometry';
 import { createMenuMotion, type MenuFrame } from './menuMotion';
-import { motionTokens } from './tokens';
+import { motionTokens, setField, type MotionTokens } from './tokens';
 
 const { menu, echo, loading } = motionTokens;
 
@@ -73,12 +73,12 @@ function manualClock() {
   return { clock, advance, busy: () => subs.size > 0 };
 }
 
-function setup(reduced = false) {
+function setup(reduced = false, tokens: MotionTokens = motionTokens) {
   const { clock, advance, busy } = manualClock();
   let frame!: MenuFrame;
   const motion = createMenuMotion({
     clock,
-    tokens: () => motionTokens,
+    tokens: () => tokens,
     reduced: () => reduced,
     size: () => ({ width: 390, height: 700 }),
     rows: () => 3,
@@ -97,7 +97,7 @@ describe('pull-out menu', () => {
     const { motion, advance, frame } = setup();
     motion.dragStart();
     motion.dragMove(60);
-    advance(100);
+    advance(600);
     expect(frame()).toMatchObject({ width: 104, height: 700 });
     // the rows finish materialising while held part way
     advance(500);
@@ -119,6 +119,45 @@ describe('pull-out menu', () => {
     motion.close();
     advance(2000);
     expect(frame()).toMatchObject({ width: 44, height: 44, expanded: false });
+  });
+
+  it('contracts the height over time, and reopens from wherever it got to', () => {
+    const { motion, advance, frame } = setup();
+    motion.open();
+    advance(2000);
+    motion.close();
+    advance(48);
+    const partway = frame().height;
+    expect(partway).toBeLessThan(700);
+    expect(partway).toBeGreaterThan(44);
+    motion.open();
+    expect(frame().height).toBe(partway);
+    advance(2000);
+    expect(frame().height).toBe(700);
+  });
+
+  it('stays on screen until a slower height spring has finished closing', () => {
+    const slow = setField(motionTokens, 'heightSpringStiffness', 100);
+    const { motion, advance, busy, frame } = setup(
+      false,
+      setField(slow, 'heightSpringDamping', 60),
+    );
+    motion.open();
+    advance(5000);
+    motion.close();
+    advance(500);
+    expect(frame()).toMatchObject({ width: 44, expanded: true });
+    expect(frame().height).toBeGreaterThan(44);
+    advance(5000);
+    expect(frame()).toMatchObject({ height: 44, expanded: false });
+    expect(busy()).toBe(false);
+  });
+
+  it('fades the button in only once the glass is nearly button sized', () => {
+    expect(buttonOpacity(280, 700)).toBe(0);
+    expect(buttonOpacity(44, 400)).toBe(0); // narrow but still tall
+    expect(buttonOpacity(44, 104)).toBeCloseTo(0.5);
+    expect(buttonOpacity(44, 44)).toBe(1);
   });
 
   it('returns to where it was when a drag is cancelled', () => {

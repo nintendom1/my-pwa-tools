@@ -39,10 +39,11 @@ On if **Settings → Reduced motion** is on or the system asks for it, and both 
 
 - Text is split with `Intl.Segmenter` (graphemes), so joined emoji stay whole.
 - On release the menu opens past 40%, or stays open above 60%; a flick over 0.5 px/ms wins.
-- The glass keeps its height while retracting and snaps back to the button at the end.
+- Width and height each have their own spring, on opening and closing.
 - The header sits above the scrolling area, so it stays put without `position: sticky`.
 - On desktop with the sidebar collapsed, the menu button opens the same menu as on mobile; **Pin sidebar** inside it brings the sidebar back.
 - No scrim: tapping outside the menu closes it without dimming the page.
+- The menu has no visible close button: tap outside, swipe left or press Escape. The menu button fades back in as the glass retracts.
 - The header has a trailing actions slot, but no tool can fill it yet.
 - The light/dark switch exists only in Branding previews; the app follows the system theme.
 

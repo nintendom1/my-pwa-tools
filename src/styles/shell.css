@@ -118,7 +118,8 @@
   outline-offset: -4px;
 }
 .glass.expanded .menu-button {
-  opacity: 0; /* still clickable while retracting, so a reopen can interrupt */
+  /* fades in as the glass retracts; clickable throughout, so a reopen can interrupt */
+  opacity: var(--button-opacity, 0);
 }
 .glass[data-open='true'] .menu-button {
   visibility: hidden;
@@ -185,6 +186,13 @@
 }
 .menu-heading > span {
   flex: 1;
+}
+/* Nothing sits at the menu's right edge: it would be the last thing left while closing. */
+.glass-menu .menu-heading {
+  min-height: 44px;
+}
+.glass-menu .menu-heading > span {
+  flex: none;
 }
 .icon-button,
 .text-button {

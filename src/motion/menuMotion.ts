@@ -4,7 +4,7 @@
  */
 import type { Clock } from './clock';
 import { cascadeMs } from './holo';
-import { CLOSED_PX, heightAt, maxGlassWidth, openFraction } from './menuGeometry';
+import { CLOSED_PX, maxGlassWidth, openFraction } from './menuGeometry';
 import { springSettled, springStep } from './spring';
 import type { MotionTokens } from './tokens';
 import { shouldOpen } from './release';
@@ -48,6 +48,9 @@ export function createMenuMotion(opts: {
   let width = CLOSED_PX;
   let velocity = 0;
   let entrance: number | null = null;
+  // Height has its own spring, independent of how far the finger has pulled.
+  let height = CLOSED_PX;
+  let heightVelocity = 0;
   let drag: { startWidth: number; wasOpen: boolean } | null = null;
   let last = 0;
   let unsubscribe: (() => void) | null = null;
@@ -55,6 +58,9 @@ export function createMenuMotion(opts: {
   const menu = () => opts.tokens().menu;
   const maxWidth = () => maxGlassWidth(opts.size().width, menu());
   const goal = () => (wantOpen ? maxWidth() : CLOSED_PX);
+
+  const fullHeight = () => Math.max(CLOSED_PX, opts.size().height);
+  const heightGoal = () => (wantOpen || drag ? fullHeight() : CLOSED_PX);
 
   const stop = () => {
     unsubscribe?.();
@@ -68,7 +74,7 @@ export function createMenuMotion(opts: {
     opts.paint({
       expanded,
       width: expanded ? width : CLOSED_PX,
-      height: !expanded ? CLOSED_PX : heightAt(reduced ? Infinity : since, opts.size().height, m),
+      height: !expanded ? CLOSED_PX : reduced ? fullHeight() : height,
       fullWidth: maxWidth(),
       elapsed: !reduced && expanded && since < cascadeMs(opts.rows(), m) ? since : null,
     });
@@ -77,6 +83,8 @@ export function createMenuMotion(opts: {
   const finishClose = () => {
     expanded = false;
     entrance = null;
+    height = CLOSED_PX;
+    heightVelocity = 0;
     width = CLOSED_PX;
     velocity = 0;
   };
@@ -98,19 +106,31 @@ export function createMenuMotion(opts: {
       if (springSettled(s, goal())) {
         width = goal();
         velocity = 0;
-        if (!wantOpen) finishClose();
       } else {
         width = Math.min(maxWidth(), Math.max(CLOSED_PX, s.x));
         velocity = s.v;
         moving = true;
       }
     }
-    const entering =
-      expanded &&
-      entrance !== null &&
-      now - entrance < Math.max(m.heightExpandMs, cascadeMs(opts.rows(), m));
+    let resizing = false;
+    if (expanded) {
+      const to = heightGoal();
+      const s = springStep(
+        { x: height, v: heightVelocity },
+        to,
+        dt,
+        m.heightSpringStiffness,
+        m.heightSpringDamping,
+      );
+      resizing = !springSettled(s, to);
+      height = resizing ? Math.max(CLOSED_PX, s.x) : to;
+      heightVelocity = resizing ? s.v : 0;
+    }
+    // Closed only once both directions have come to rest.
+    if (!drag && !wantOpen && !moving && !resizing) finishClose();
+    const entering = expanded && entrance !== null && now - entrance < cascadeMs(opts.rows(), m);
     paint();
-    if (!moving && !entering) stop();
+    if (!moving && !entering && !resizing) stop();
   };
 
   const run = () => {
@@ -124,6 +144,10 @@ export function createMenuMotion(opts: {
   const snap = () => {
     stop();
     velocity = 0;
+    if (expanded) {
+      height = heightGoal();
+      heightVelocity = 0;
+    }
     if (!drag) {
       if (wantOpen) width = maxWidth();
       else finishClose();

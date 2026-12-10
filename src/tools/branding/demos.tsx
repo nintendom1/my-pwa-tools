@@ -8,13 +8,13 @@ import { GlassMenu, paintGlass } from '../../motion/GlassMenu';
 import { HoloRows } from '../../motion/HoloRows';
 import { LoadingPanel } from '../../motion/LoadingPanel';
 import { ramp } from '../../motion/math';
-import { CLOSED_PX, heightAt, maxGlassWidth } from '../../motion/menuGeometry';
+import { CLOSED_PX, maxGlassWidth } from '../../motion/menuGeometry';
 import { createMenuMotion, type MenuMotion } from '../../motion/menuMotion';
 import { springAt } from '../../motion/spring';
 import type { MotionTokens } from '../../motion/tokens';
 import { useMenuGesture } from '../../motion/useMenuGesture';
 import { ToolHeader } from '../../shell/ToolHeader';
-import { DEMO_ROWS, simulatedProgress, type Entry, type Simulation } from './catalog';
+import { DEMO_ROWS, glassOpenMs, simulatedProgress, type Entry, type Simulation } from './catalog';
 import { SampleWorkspace, simulatedTools } from './samples';
 
 export interface DemoProps {
@@ -88,9 +88,20 @@ function MenuDemo({ entry, tokens, clock, reduced }: DemoProps) {
       let width = full;
       let height = size().height;
       let elapsed: number | null = null;
+      let closing = false;
+      let closed = false;
       if (entry.id === 'GlassMorph') {
-        width = reduced ? full : springAt(t, CLOSED_PX, full, m.springStiffness, m.springDamping);
-        height = heightAt(reduced ? end : t, height, m);
+        // open, hold, close
+        const since = t - glassOpenMs(shown);
+        closing = !reduced && since >= 0;
+        const [from, to] = closing ? [full, CLOSED_PX] : [CLOSED_PX, full];
+        const at = closing ? since : t;
+        width = reduced ? full : springAt(at, from, to, m.springStiffness, m.springDamping);
+        const [low, high] = closing ? [height, CLOSED_PX] : [CLOSED_PX, height];
+        if (!reduced) {
+          height = springAt(at, low, high, m.heightSpringStiffness, m.heightSpringDamping);
+        }
+        closed = closing && t >= end;
       } else if (pull) {
         // pull out to 65%, hold, reverse to 25%, then let the spring finish the job
         const at =
@@ -106,12 +117,19 @@ function MenuDemo({ entry, tokens, clock, reduced }: DemoProps) {
             ? CLOSED_PX + span * at
             : springAt(t - 1100, CLOSED_PX + span * 0.25, full, m.springStiffness, m.springDamping);
         if (reduced) width = full;
-        height = heightAt(reduced ? end : t, height, m);
+        if (!reduced) {
+          height = springAt(t, CLOSED_PX, height, m.heightSpringStiffness, m.heightSpringDamping);
+        }
         elapsed = reduced ? null : t;
       } else {
         elapsed = reduced || t >= end ? null : t;
       }
-      paintGlass(glass.current, { expanded: true, width, height, fullWidth: full, elapsed }, shown);
+      glass.current.dataset.open = String(!closing); // brings the menu button back
+      paintGlass(
+        glass.current,
+        { expanded: !closed, width, height, fullWidth: full, elapsed },
+        shown,
+      );
     },
     [tokens, entry.id],
   );

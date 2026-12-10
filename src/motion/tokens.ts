@@ -12,7 +12,8 @@ const defaults = {
   },
   menu: {
     maxWidthPx: 280,
-    heightExpandMs: 90,
+    heightSpringStiffness: 420,
+    heightSpringDamping: 40,
     backdropBlurPx: 10,
     paddingLeftPx: 10,
     paddingRightPx: 6,
@@ -97,13 +98,14 @@ const f = (
 
 /** Tunable parameters and the ranges previews may use. */
 export const fieldSpecs = {
-  heightExpandMs: f('menu', 'Glass height expansion', 0, 500, 10, 'ms'),
+  heightSpringStiffness: f('menu', 'Vertical spring stiffness', 100, 700, 10),
+  heightSpringDamping: f('menu', 'Vertical spring damping', 10, 80, 1),
   maxWidthPx: f('menu', 'Menu width', 180, 320, 5, 'px'),
   backdropBlurPx: f('menu', 'Glass backdrop blur', 0, 24, 1, 'px'),
   paddingLeftPx: f('menu', 'Left padding', 0, 24, 1, 'px'),
   paddingRightPx: f('menu', 'Right padding', 0, 24, 1, 'px'),
-  springStiffness: f('menu', 'Spring stiffness', 100, 700, 10),
-  springDamping: f('menu', 'Spring damping', 10, 80, 1),
+  springStiffness: f('menu', 'Horizontal spring stiffness', 100, 700, 10),
+  springDamping: f('menu', 'Horizontal spring damping', 10, 80, 1),
   washIntensityPercent: f('menu', 'Holographic wash', 0, 200, 5, '%'),
   glyphIntensityPercent: f('menu', 'Character blips', 0, 100, 5, '%'),
   blinkMs: f('menu', 'Per-row blink duration', 100, 800, 10, 'ms'),

@@ -39,6 +39,10 @@ export default function Branding() {
     clock.resume();
   };
   useEffect(replay, [entryId]);
+  // Show a parameter change straight away, unless the timeline is paused for inspection.
+  useEffect(() => {
+    if (!clock.isPaused()) clock.seek(0);
+  }, [tokens]);
 
   useEffect(
     () =>

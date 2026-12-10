@@ -1,7 +1,7 @@
 import type { ComponentChildren, Ref } from 'preact';
 import { paintHolo } from './holo';
 import { HoloRows, type MenuItem } from './HoloRows';
-import { contentX } from './menuGeometry';
+import { buttonOpacity, contentX } from './menuGeometry';
 import type { MenuFrame } from './menuMotion';
 import type { MotionTokens } from './tokens';
 
@@ -12,6 +12,7 @@ export function paintGlass(glass: HTMLElement, frame: MenuFrame, tokens: MotionT
   glass.style.width = `${frame.width}px`;
   glass.style.height = `${frame.height}px`;
   glass.style.setProperty('--glass-blur', `${m.backdropBlurPx}px`);
+  glass.style.setProperty('--button-opacity', String(buttonOpacity(frame.width, frame.height)));
   const content = glass.querySelector<HTMLElement>('.glass-menu');
   if (content) {
     content.style.width = `${frame.fullWidth - 2}px`; // inside the 1px border
@@ -67,9 +68,6 @@ export function GlassMenu({
         <div class="menu-heading">
           <span>Tools</span>
           {headingAction}
-          <button type="button" class="icon-button" aria-label="Close tools menu" onClick={onClose}>
-            ‹
-          </button>
         </div>
         <HoloRows items={items} currentId={currentId} onPick={onPick} />
         {footer && (
@@ -77,6 +75,10 @@ export function GlassMenu({
             <HoloRows items={footer} currentId={currentId} onPick={onPick} />
           </div>
         )}
+        {/* No visible close button; screen readers on touch still need a way out. */}
+        <button type="button" class="sr-only" tabIndex={-1} onClick={onClose}>
+          Close tools menu
+        </button>
       </nav>
     </div>
   );
