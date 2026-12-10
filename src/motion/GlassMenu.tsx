@@ -1,0 +1,83 @@
+import type { ComponentChildren, Ref } from 'preact';
+import { paintHolo } from './holo';
+import { HoloRows, type MenuItem } from './HoloRows';
+import { contentX } from './menuGeometry';
+import type { MenuFrame } from './menuMotion';
+import type { MotionTokens } from './tokens';
+
+/** Draw one frame of the menu. The shell and the previews both go through here. */
+export function paintGlass(glass: HTMLElement, frame: MenuFrame, tokens: MotionTokens): void {
+  const m = tokens.menu;
+  glass.classList.toggle('expanded', frame.expanded);
+  glass.style.width = `${frame.width}px`;
+  glass.style.height = `${frame.height}px`;
+  glass.style.setProperty('--glass-blur', `${m.backdropBlurPx}px`);
+  const content = glass.querySelector<HTMLElement>('.glass-menu');
+  if (content) {
+    content.style.width = `${frame.fullWidth - 2}px`; // inside the 1px border
+    content.style.paddingLeft = `${m.paddingLeftPx}px`;
+    content.style.paddingRight = `${m.paddingRightPx}px`;
+    content.style.transform = `translate3d(${contentX(frame.width, frame.fullWidth)}px, 0, 0)`;
+  }
+  paintHolo(glass, frame.elapsed, m);
+}
+
+/** The glass surface: a round menu button that grows into the tool list. */
+export function GlassMenu({
+  glassRef,
+  buttonRef,
+  id,
+  open,
+  inert,
+  items,
+  footer,
+  currentId,
+  headingAction,
+  onToggle,
+  onClose,
+  onPick,
+}: {
+  glassRef: Ref<HTMLDivElement>;
+  buttonRef?: Ref<HTMLButtonElement>;
+  id: string;
+  open: boolean;
+  inert?: boolean;
+  items: MenuItem[];
+  footer?: MenuItem[];
+  currentId: string | null;
+  headingAction?: ComponentChildren;
+  onToggle: () => void;
+  onClose: () => void;
+  onPick: (id: string, content: HTMLElement) => void;
+}) {
+  return (
+    <div ref={glassRef} class="glass" data-open={open} inert={inert}>
+      <button
+        ref={buttonRef}
+        type="button"
+        class="menu-button"
+        aria-label="Open tools menu"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={onToggle}
+      >
+        <span class="burger" />
+      </button>
+      <nav id={id} class="glass-menu" aria-label="Tools">
+        <div class="menu-heading">
+          <span>Tools</span>
+          {headingAction}
+          <button type="button" class="icon-button" aria-label="Close tools menu" onClick={onClose}>
+            ‹
+          </button>
+        </div>
+        <HoloRows items={items} currentId={currentId} onPick={onPick} />
+        {footer && (
+          <div class="menu-footer">
+            <HoloRows items={footer} currentId={currentId} onPick={onPick} />
+          </div>
+        )}
+      </nav>
+    </div>
+  );
+}

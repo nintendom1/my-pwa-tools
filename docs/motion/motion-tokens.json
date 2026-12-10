@@ -1,0 +1,10 @@
+{
+  "version": "1.0",
+  "header": {"heightPx":64,"buttonDiameterPx":44,"insetPx":12,"titleGapPx":12,"titleFontPx":18,"titleWeight":600,"sticky":true},
+  "menu": {"maxWidthPx":280,"heightExpandMs":90,"backdropBlurPx":10,"paddingLeftPx":10,"paddingRightPx":6,"springStiffness":420,"springDamping":40,"washIntensityPercent":50,"glyphIntensityPercent":85,"blinkMs":430,"rowCascadeMs":12,"glyphIntervalMs":28,"contentAnchor":"right","clipSide":"left","closing":"retract-no-reverse-blink"},
+  "echo": {"durationMs":700,"scalePercent":175,"initialOpacityPercent":60,"count":2,"intervalMs":65,"secondaryOpacityMultiplier":0.65,"origin":"center","elements":"icon-and-text-only","navigationDelayMs":0},
+  "loading": {"blurPx":17,"enterMs":180,"resolveMs":220,"overlayOpacityPercent":40,"spinPeriodMs":900,"diameterPx":88,"delayMs":120,"cancelMinTargetPx":44,"indicator":"dual-ring","failure":"retry-cancel"},
+  "accessibility": {"reducedMotion":"app-preference-or-system","preserveDirectGesture":true},
+  "desktop": {"pinnedSidebar":"preserve","existingBreakpointPx":1024,"sidebarWidthPx":280},
+  "branding": {"visibility":"public","scope":"motion","overrides":"preview-only","presets":"local","export":"json","inspector":"right-pane-or-mobile-sheet"}
+}
