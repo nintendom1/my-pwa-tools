@@ -156,7 +156,11 @@
   padding-bottom: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none; /* the rows overflow while the glass is still growing */
   visibility: hidden;
+}
+.glass-menu::-webkit-scrollbar {
+  display: none; /* older Safari */
 }
 .glass.expanded .glass-menu {
   visibility: visible;
