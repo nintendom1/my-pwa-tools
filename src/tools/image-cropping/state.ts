@@ -59,6 +59,8 @@ export const dropTarget = signal(-1);
 /** True while files are being dragged over the tool from outside the browser. */
 export const dragActive = signal(false);
 export const notice = signal('');
+/** True when a HEIC photo could not be converted because the decoder could not be fetched. */
+export const heicDecoderMissing = signal(false);
 /** Photo whose cell the pointer is over; drives the floating buttons (CSS :hover goes stale after drags). */
 export const hovered = signal<string | null>(null);
 

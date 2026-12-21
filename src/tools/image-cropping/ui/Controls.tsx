@@ -1,3 +1,5 @@
+import { ExtrasPrompt } from '../../../shell/offline/ExtrasPrompt';
+import { useExtras } from '../../../shell/offline/useExtras';
 import { useSignal } from '@preact/signals';
 import {
   photos,
@@ -13,6 +15,7 @@ import {
   unitMm,
   rects,
   notice,
+  heicDecoderMissing,
   history,
 } from '../state';
 import { askConfirm, pickPhotos, redo, resetToDefaults, undo } from '../actions';
@@ -59,6 +62,15 @@ function Stepper({
       <button onClick={() => onChange(Math.min(8, value + 1))}>+</button>
     </div>
   );
+}
+
+/** Offline HEIC conversion failed: offer the decoder download, then ask to add the photo again. */
+function HeicDecoderPrompt() {
+  const extras = useExtras('image-cropping', () => {
+    heicDecoderMissing.value = false;
+    notice.value = 'HEIC decoder downloaded. Add the photo again.';
+  });
+  return <ExtrasPrompt extras={extras} />;
 }
 
 export function Controls() {
@@ -167,7 +179,8 @@ export function Controls() {
           when printed (lowest {Math.round(worst)} dpi, 300 is ideal).
         </p>
       )}
-      {notice.value && <p class="warning low">{notice.value}</p>}
+      {notice.value && !heicDecoderMissing.value && <p class="warning low">{notice.value}</p>}
+      {heicDecoderMissing.value && <HeicDecoderPrompt />}
 
       <button class="link" onClick={doReset}>
         Reset to defaults

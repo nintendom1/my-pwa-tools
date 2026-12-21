@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ExtrasPrompt } from '../../../shell/offline/ExtrasPrompt';
+import { useExtras } from '../../../shell/offline/useExtras';
 import { holdUpdate } from '../../../shell/sw';
 import { appendLog, beginSession, isFrozen, probablyTooLarge, withPhase } from '../session';
 import { loadPayload, StoreError } from '../store';
@@ -9,7 +11,7 @@ import { readLog, readMarker, writeLog, writeMarker } from './persist';
 type Stage =
   | { kind: 'preparing' }
   | { kind: 'running'; frozen: boolean; webgl: boolean }
-  | { kind: 'blocked'; message: string }
+  | { kind: 'blocked'; message: string; offline?: boolean }
   | { kind: 'stopped'; reason: string; clean: boolean };
 
 interface Props {
@@ -35,6 +37,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   const [html, setHtml] = useState<string | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const extras = useExtras('renpy-player', () => setAttempt((n) => n + 1));
   const live = useRef({ lastBeat: Date.now(), log: [] as string[], crashes });
   live.current.crashes = crashes;
 
@@ -61,10 +64,13 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
         writeMarker(null);
         return setStage({
           kind: 'blocked',
+          offline: status === 'offline',
           message:
             status === 'offline'
-              ? 'The game engine is not downloaded yet. Connect once, then use Download for offline in Settings > Offline and storage.'
-              : 'The game engine is not in this build.',
+              ? 'The game engine is not available offline yet.'
+              : import.meta.env.DEV
+                ? 'The game engine is not in this build. Run `npm run renpy:fetch` and restart `npm run dev`.'
+                : 'The game engine is not in this build.',
         });
       }
       try {
@@ -205,6 +211,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
     return (
       <div class="rp-panel" role="alert">
         <p>{stage.message}</p>
+        {stage.offline && <ExtrasPrompt extras={extras} />}
         <div class="rp-row">
           <button onClick={() => setAttempt((n) => n + 1)}>Try again</button>
           <button onClick={onClose}>Back to list</button>

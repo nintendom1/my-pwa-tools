@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
+import { ExtrasPrompt } from '../../shell/offline/ExtrasPrompt';
+import { useExtras } from '../../shell/offline/useExtras';
 import { importFile } from './import/importer';
 import { startupPrompt, type StartupPrompt } from './session';
 import { cleanOrphans, deleteGame, listGames } from './store';
 import type { GameRecord } from './types';
 import { Library } from './ui/Library';
+import { checkRuntime, type RuntimeStatus } from './player/host';
 import { Player } from './ui/Player';
 import { readAck, readMarker, writeAck, writeMarker } from './ui/persist';
 import './ui/renpy.css';
@@ -23,6 +26,11 @@ export default function RenpyPlayer() {
   const [playing, setPlaying] = useState<GameRecord | null>(null);
   const [crashes, setCrashes] = useState(0);
   const [prompt, setPrompt] = useState<StartupPrompt>(() => startupPrompt(readMarker()));
+
+  const [runtime, setRuntime] = useState<RuntimeStatus | null>(null);
+  const recheck = useCallback(() => void checkRuntime().then(setRuntime), []);
+  const extras = useExtras('renpy-player', recheck);
+  useEffect(recheck, [recheck, extras.missing]);
 
   const refresh = useCallback(async () => {
     cached = await listGames();
@@ -70,6 +78,11 @@ export default function RenpyPlayer() {
       />
     );
 
+  // Offer the download only where it helps: the engine cannot be reached offline, or it is
+  // reachable but not cached while a service worker could keep it. Never when it is not built in.
+  const showPrompt =
+    extras.missing.length > 0 &&
+    (runtime === 'offline' || (runtime === 'ok' && extras.sw === true));
   const gone =
     prompt.kind === 'closed-unexpectedly' ? games.find((g) => g.id === prompt.gameId) : undefined;
   return (
@@ -130,6 +143,14 @@ export default function RenpyPlayer() {
             )}
           </div>
         </div>
+      )}
+      {acked && showPrompt && <ExtrasPrompt extras={extras} />}
+      {acked && runtime === 'missing' && (
+        <p class="rp-hint" role="status">
+          {import.meta.env.DEV
+            ? 'The game engine is not in this build. Run `npm run renpy:fetch` and restart `npm run dev`.'
+            : 'The game engine is not in this build.'}
+        </p>
       )}
       {acked && (
         <Library

@@ -1,6 +1,6 @@
 import { defaultPlacement } from './layout/fit';
 import { heicToJpeg, looksLikeHeic } from './heic/heic';
-import { notice, type Photo } from './state';
+import { heicDecoderMissing, notice, type Photo } from './state';
 
 const PREVIEW_MAX = 1600;
 
@@ -50,7 +50,16 @@ export async function readPhoto(
     } catch (err) {
       if (!(await looksLikeHeic(file))) throw err;
       notice.value = 'Converting HEIC… (the first time also downloads the decoder)';
-      source = await heicToJpeg(file);
+      try {
+        source = await heicToJpeg(file);
+      } catch (e) {
+        // Offline without the decoder cached: let the notice offer "Download now" instead.
+        if (!navigator.onLine || (e as Error).message.includes('could not be loaded')) {
+          heicDecoderMissing.value = true;
+          notice.value = 'This photo needs the HEIC decoder, which is not downloaded yet.';
+        }
+        throw e;
+      }
       full = await decode(source);
     }
     const { width: w, height: h } = full;
