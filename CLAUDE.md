@@ -10,7 +10,8 @@ Preact + Vite + TypeScript PWA hosting small client-side tools, deployed to GitH
 
 ## Layout
 
-- `src/shell/` app shell: drawer, gestures, router
+- `src/shell/` app shell: header, menu, router, settings
+- `src/motion/` motion primitives shared by the shell and the Branding tool (`docs/motion.md`)
 - `src/tools/registry.ts` list of tools; each tool lives in `src/tools/<id>/` and is lazy-loaded
 - `docs/` read `tool-guidelines.md` before adding or changing a tool
 

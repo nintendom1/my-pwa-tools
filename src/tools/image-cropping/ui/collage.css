@@ -6,10 +6,6 @@
   max-width: 900px;
   margin: 0 auto;
 }
-.collage h1 {
-  font-size: 18px;
-  margin: 0;
-}
 .empty {
   color: var(--muted);
   margin: 0;

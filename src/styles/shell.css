@@ -1,0 +1,357 @@
+/* App shell. Sizes come from motion tokens, set as variables on .shell. */
+.shell {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: pan-y;
+  background: var(--bg);
+  color: var(--fg);
+}
+.shell-body {
+  position: absolute;
+  inset: 0;
+}
+/* Child selectors: a preview shell nested in a pinned one must not inherit its layout. */
+.shell.pinned > .shell-body {
+  left: var(--sidebar-w);
+}
+
+.blur-through,
+.blur-work {
+  position: absolute;
+  inset: 0;
+}
+.blur-work {
+  display: flex;
+  flex-direction: column;
+}
+.shell-main {
+  flex: 1;
+  min-height: 0;
+  padding: 0 calc(var(--safe-r) + 16px) var(--safe-b) calc(var(--safe-l) + 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tool-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--title-gap);
+  height: calc(var(--header-h) + var(--safe-t));
+  padding: var(--safe-t) calc(var(--safe-r) + var(--header-inset)) 0
+    calc(var(--safe-l) + var(--header-inset));
+}
+.tool-header-slot {
+  flex: none;
+  width: var(--button-d);
+  height: var(--button-d);
+}
+.shell.pinned > .shell-body > .blur-through > .blur-work > .tool-header {
+  padding-left: 16px;
+}
+.shell.pinned > .shell-body > .blur-through > .blur-work > .tool-header > .tool-header-slot {
+  display: none;
+}
+.tool-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  line-height: 1.3;
+}
+.tool-title:focus:not(:focus-visible) {
+  outline: none;
+}
+.tool-actions {
+  display: flex;
+  gap: 4px;
+  max-width: 50%;
+  overflow-x: auto;
+}
+
+/* Pull-out menu */
+.glass {
+  position: absolute;
+  z-index: 30;
+  top: calc(var(--safe-t) + (var(--header-h) - var(--button-d)) / 2);
+  left: calc(var(--safe-l) + var(--header-inset));
+  width: var(--button-d);
+  height: var(--button-d);
+  max-height: calc(
+    100% - var(--safe-t) - var(--safe-b) - (var(--header-h) - var(--button-d)) / 2 - 10px
+  );
+  overflow: hidden;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--button-d) / 2);
+  background: var(--surface);
+  touch-action: none;
+}
+.glass.expanded {
+  background: var(--glass);
+  border-color: var(--glass-edge);
+  box-shadow: 0 5px 15px rgb(0 0 0 / 10%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 10px)) saturate(1.2);
+  backdrop-filter: blur(var(--glass-blur, 10px)) saturate(1.2);
+}
+.menu-button {
+  position: absolute;
+  z-index: 1;
+  top: -1px;
+  left: -1px;
+  display: grid;
+  place-items: center;
+  width: var(--button-d);
+  height: var(--button-d);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.menu-button:focus-visible {
+  outline-offset: -4px;
+}
+.glass.expanded .menu-button {
+  /* fades in as the glass retracts; clickable throughout, so a reopen can interrupt */
+  opacity: var(--button-opacity, 0);
+}
+.glass[data-open='true'] .menu-button {
+  visibility: hidden;
+}
+.burger,
+.burger::before,
+.burger::after {
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+  content: '';
+}
+.burger {
+  position: relative;
+}
+.burger::before {
+  position: absolute;
+  top: -6px;
+}
+.burger::after {
+  position: absolute;
+  top: 6px;
+}
+.glass-menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding-top: 8px;
+  padding-bottom: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none; /* the rows overflow while the glass is still growing */
+  visibility: hidden;
+}
+.glass-menu::-webkit-scrollbar {
+  display: none; /* older Safari */
+}
+.glass.expanded .glass-menu {
+  visibility: visible;
+}
+.glass[data-open='false'] .glass-menu {
+  pointer-events: none;
+}
+.menu-dismiss {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+}
+
+.menu-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 4px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.menu-heading > span {
+  flex: 1;
+}
+/* Nothing sits at the menu's right edge: it would be the last thing left while closing. */
+.glass-menu .menu-heading {
+  min-height: 44px;
+}
+.glass-menu .menu-heading > span {
+  flex: none;
+}
+.icon-button,
+.text-button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-button {
+  font-size: 20px;
+}
+.text-button {
+  font-size: 13px;
+}
+.menu-footer {
+  margin-top: auto;
+}
+
+.tool-link {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tool-link[aria-current='page'] {
+  background: var(--select);
+  font-weight: 600;
+}
+.holo-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.holo-content .glyph {
+  display: inline-block;
+  white-space: pre;
+}
+
+.sidebar {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sidebar-w);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: calc(var(--safe-t) + 10px) 12px calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px);
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.echo-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+.echo-copy {
+  position: absolute;
+  white-space: nowrap;
+  transform-origin: center;
+}
+
+/* Loading */
+.blur-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+  background: rgb(var(--tint) / var(--overlay-alpha, 0.4));
+  text-align: center;
+}
+.blur-overlay[hidden] {
+  display: none;
+}
+.blur-overlay[data-status='resolving'],
+.blur-overlay[data-status='canceled'] {
+  pointer-events: none;
+}
+.loading-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 320px;
+}
+.loading-panel p {
+  margin: 0;
+}
+.loading-name {
+  font-weight: 600;
+}
+.loading-detail {
+  font-size: 14px;
+}
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.overlay-button {
+  min-width: 88px;
+  padding: 8px 24px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+  background: var(--glass);
+  cursor: pointer;
+}
+.overlay-button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.settings {
+  max-width: 560px;
+  margin: 0 auto;
+}
+.settings h2 {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.setting-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+.setting-note {
+  font-size: 14px;
+  color: var(--muted);
+}
