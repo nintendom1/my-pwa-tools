@@ -58,6 +58,8 @@ export function matchesStorage(storage: ToolStorage | undefined, entry: RawEntry
       return (storage.opfsDirs ?? []).includes(entry.key);
     case 'localStorage':
       return (storage.localStorageKeys ?? []).includes(entry.key);
+    case 'idbDatabase':
+      return (storage.idbDatabasePrefixes ?? []).some((p) => entry.key.startsWith(p));
   }
 }
 

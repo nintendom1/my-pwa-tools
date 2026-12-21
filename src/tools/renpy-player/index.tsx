@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useState } from 'preact/hooks';
+import { importFile } from './import/importer';
+import { startupPrompt, type StartupPrompt } from './session';
+import { cleanOrphans, deleteGame, listGames } from './store';
+import type { GameRecord } from './types';
+import { Library } from './ui/Library';
+import { Player } from './ui/Player';
+import { readAck, readMarker, writeAck, writeMarker } from './ui/persist';
+import './ui/renpy.css';
+
+let cached: GameRecord[] | null = null;
+
+/** Called by the offline pane after Clear, so no stale list is shown or written back. */
+export async function resetState(): Promise<void> {
+  cached = null;
+}
+
+export default function RenpyPlayer() {
+  const [games, setGames] = useState<GameRecord[]>(cached ?? []);
+  const [acked, setAcked] = useState(readAck);
+  const [busy, setBusy] = useState<{ fraction: number; label: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [playing, setPlaying] = useState<GameRecord | null>(null);
+  const [crashes, setCrashes] = useState(0);
+  const [prompt, setPrompt] = useState<StartupPrompt>(() => startupPrompt(readMarker()));
+
+  const refresh = useCallback(async () => {
+    cached = await listGames();
+    setGames(cached);
+  }, []);
+
+  // Never launches anything: a leftover marker only produces the prompt below.
+  useEffect(() => {
+    const marker = readMarker();
+    if (marker) writeMarker(null);
+    void cleanOrphans()
+      .catch(() => undefined)
+      .then(refresh)
+      .catch(() => setError('Could not read the stored games.'));
+  }, [refresh]);
+
+  const pick = async (file: File) => {
+    setError(null);
+    setPrompt({ kind: 'none' });
+    writeMarker({ gameId: '', phase: 'importing', crashes: 0 });
+    setBusy({ fraction: 0, label: 'Starting' });
+    const result = await importFile(file, file.name, (fraction, label) =>
+      setBusy({ fraction, label }),
+    );
+    writeMarker(null);
+    setBusy(null);
+    if (result.ok) await refresh();
+    else setError(result.message);
+  };
+
+  const remove = async (g: GameRecord) => {
+    if (!confirm(`Delete "${g.name}" and its saves from this device?`)) return;
+    await deleteGame(g.id);
+    await refresh();
+  };
+
+  if (playing)
+    return (
+      <Player
+        game={playing}
+        crashes={crashes}
+        onCrashes={setCrashes}
+        onBack={() => setPlaying(null)}
+        onDeleted={() => undefined}
+      />
+    );
+
+  const gone =
+    prompt.kind === 'closed-unexpectedly' ? games.find((g) => g.id === prompt.gameId) : undefined;
+  return (
+    <div class="rp">
+      {!acked && (
+        <div class="rp-panel rp-warn" role="alertdialog" aria-label="Before you import">
+          <p>
+            A game can run code that reads this app's data on this device. Import only games you
+            trust.
+          </p>
+          <button
+            onClick={() => {
+              writeAck();
+              setAcked(true);
+            }}
+          >
+            I understand
+          </button>
+        </div>
+      )}
+      {prompt.kind === 'import-interrupted' && (
+        <div class="rp-panel" role="alert">
+          <p>The last import was interrupted. Nothing half-imported was kept.</p>
+          <button onClick={() => setPrompt({ kind: 'none' })}>OK</button>
+        </div>
+      )}
+      {prompt.kind === 'closed-unexpectedly' && (
+        <div class="rp-panel" role="alert">
+          <p>
+            {gone ? `"${gone.name}"` : 'A game'} closed unexpectedly last time.
+            {prompt.probablyTooLarge &&
+              ' It has now done so twice in a row; it is probably too large for this device.'}
+          </p>
+          <div class="rp-row">
+            {gone && (
+              <button
+                onClick={() => {
+                  setCrashes(prompt.crashes);
+                  setPrompt({ kind: 'none' });
+                  setPlaying(gone);
+                }}
+              >
+                Retry
+              </button>
+            )}
+            <button onClick={() => setPrompt({ kind: 'none' })}>Don't launch</button>
+            {gone && (
+              <button
+                class="rp-danger"
+                onClick={async () => {
+                  setPrompt({ kind: 'none' });
+                  await deleteGame(gone.id);
+                  await refresh();
+                }}
+              >
+                Delete game
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {acked && (
+        <Library
+          games={games}
+          busy={busy}
+          error={error}
+          onPick={pick}
+          onPlay={(g) => {
+            setCrashes(0);
+            setPlaying(g);
+          }}
+          onDelete={remove}
+        />
+      )}
+    </div>
+  );
+}

@@ -21,6 +21,8 @@ export interface ToolStorage {
   /** Top-level OPFS directory names. */
   opfsDirs?: string[];
   localStorageKeys?: string[];
+  /** Names of raw IndexedDB databases (not idb-keyval keys) starting with any of these. */
+  idbDatabasePrefixes?: string[];
 }
 
 export interface ToolOffline {
@@ -30,8 +32,8 @@ export interface ToolOffline {
 
 /** One cached or stored item, as read by a probe. */
 export interface RawEntry {
-  kind: 'idb' | 'cache' | 'opfs' | 'localStorage';
-  /** idb key, cache name, directory name or localStorage key. */
+  kind: 'idb' | 'cache' | 'opfs' | 'localStorage' | 'idbDatabase';
+  /** idb key, cache name, directory name, localStorage key or IndexedDB database name. */
   key: string;
   bytes: number;
 }

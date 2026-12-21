@@ -40,6 +40,29 @@ export const tools: ToolDef[] = [
     },
   },
   {
+    id: 'renpy-player',
+    name: "Ren'Py Player",
+    icon: '🎮',
+    load: () => import('./renpy-player'),
+    offline: {
+      extras: [
+        {
+          id: 'renpy-runtime',
+          label: "Ren'Py engine",
+          cacheName: 'renpy-runtime-8.6.2',
+          urls: () => import('./renpy-player/player/host').then((m) => m.runtimeUrls()),
+          approxBytes: 38299003,
+        },
+      ],
+      storage: {
+        opfsDirs: ['renpy-player'],
+        idbKeyPrefixes: ['renpy-player/'],
+        localStorageKeys: ['renpy-player/session', 'renpy-player/ack', 'renpy-player/log'],
+        idbDatabasePrefixes: ['renpy-player-game-'],
+      },
+    },
+  },
+  {
     id: 'branding',
     name: 'Branding',
     icon: '✨',

@@ -229,7 +229,51 @@ export async function readEntries(tools: { offline?: ToolOffline }[]): Promise<R
       if (v !== null) out.push({ kind: 'localStorage', key, bytes: (key.length + v.length) * 2 });
     });
   }
+  const dbPrefixes = storages.flatMap((s) => s.idbDatabasePrefixes ?? []);
+  if (dbPrefixes.length > 0 && typeof indexedDB.databases === 'function') {
+    await attempt(async () => {
+      for (const db of await indexedDB.databases()) {
+        if (db.name && dbPrefixes.some((p) => db.name!.startsWith(p)))
+          out.push({ kind: 'idbDatabase', key: db.name, bytes: await databaseBytes(db.name) });
+      }
+    });
+  }
   return failed ? null : out;
+}
+
+/** Approximate size of a raw IndexedDB database: its stored values summed. Never throws. */
+async function databaseBytes(name: string): Promise<number> {
+  try {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(name);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      let total = 0;
+      const stores = [...db.objectStoreNames];
+      if (stores.length === 0) return 0;
+      const tx = db.transaction(stores, 'readonly');
+      await Promise.all(
+        stores.map(
+          (s) =>
+            new Promise<void>((resolve, reject) => {
+              const req = tx.objectStore(s).getAll();
+              req.onsuccess = () => {
+                for (const v of req.result) total += valueBytes(v?.contents ?? v);
+                resolve();
+              };
+              req.onerror = () => reject(req.error);
+            }),
+        ),
+      );
+      return total;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return 0;
+  }
 }
 
 /** Deletes exactly what the tool declared, nothing else. */
@@ -265,5 +309,18 @@ export async function clearToolStorage(
   }
   for (const key of storage.localStorageKeys ?? [])
     await attempt(() => localStorage.removeItem(key));
+  const dbPrefixes = storage.idbDatabasePrefixes ?? [];
+  if (dbPrefixes.length > 0 && typeof indexedDB.databases === 'function') {
+    await attempt(async () => {
+      for (const db of await indexedDB.databases()) {
+        if (!db.name || !dbPrefixes.some((p) => db.name!.startsWith(p))) continue;
+        const name = db.name;
+        await new Promise<void>((resolve) => {
+          const req = indexedDB.deleteDatabase(name);
+          req.onsuccess = req.onerror = req.onblocked = () => resolve();
+        });
+      }
+    });
+  }
   if (errors.length > 0) throw new Error('Some data could not be cleared');
 }
