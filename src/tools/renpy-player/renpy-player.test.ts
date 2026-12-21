@@ -11,6 +11,7 @@ import {
   startupPrompt,
   withPhase,
 } from './session';
+import { removeSummary } from './store';
 
 // A tiny ZIP writer (stored entries only) so the tests need no files or WebAssembly.
 function zip(files: [string, string][], opts: { truncate?: number; rawSize?: number } = {}): Blob {
@@ -266,5 +267,21 @@ describe('leave guard', () => {
     leaveRequest.value?.resolve(false);
     expect(await first).toBe(false);
     setLeaveGuard(false);
+  });
+});
+
+describe('removeSummary', () => {
+  it('words each outcome honestly', () => {
+    expect(removeSummary('Q', { files: true, saves: null })).toEqual({
+      ok: true,
+      text: 'Removed Q.',
+    });
+    expect(removeSummary('Q', { files: true, saves: true }).text).toBe('Removed Q and its saves.');
+    const blocked = removeSummary('Q', { files: false, saves: false });
+    expect(blocked.ok).toBe(false);
+    expect(blocked.text).toContain('Nothing was removed');
+    const kept = removeSummary('Q', { files: false, saves: null });
+    expect(kept.ok).toBe(false);
+    expect(kept.text).toContain('kept');
   });
 });

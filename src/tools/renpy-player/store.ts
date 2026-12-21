@@ -182,19 +182,82 @@ async function removePayload(id: string): Promise<void> {
   }
 }
 
-export async function deleteSaveDatabase(id: string): Promise<void> {
-  if (typeof indexedDB === 'undefined') return;
-  await new Promise<void>((resolve) => {
+const isNotFound = (e: unknown): boolean => e instanceof DOMException && e.name === 'NotFoundError';
+
+/** True when the OPFS folder for `id` does not exist (any other error counts as "still there"). */
+async function opfsGone(id: string): Promise<boolean> {
+  try {
+    await (await root(false)).getDirectoryHandle(id);
+    return false;
+  } catch (e) {
+    return isNotFound(e);
+  }
+}
+
+/** Removes the stored files and confirms they are gone; only a missing entry is ignored. */
+async function removeFiles(id: string): Promise<boolean> {
+  try {
+    if (opfsOk()) {
+      try {
+        await (await root(false)).removeEntry(id, { recursive: true });
+      } catch (e) {
+        if (!isNotFound(e)) return false;
+      }
+      if (!(await opfsGone(id))) return false;
+    }
+    const prefix = `${BLOB}${id}/`;
+    for (const k of await keys()) if (typeof k === 'string' && k.startsWith(prefix)) await del(k);
+    return !(await keys()).some((k) => typeof k === 'string' && k.startsWith(prefix));
+  } catch {
+    return false;
+  }
+}
+
+/** True once the save database is deleted; false when blocked by another tab or on error. */
+export async function deleteSaveDatabase(id: string): Promise<boolean> {
+  if (typeof indexedDB === 'undefined') return true;
+  return new Promise<boolean>((resolve) => {
     const req = indexedDB.deleteDatabase(saveDbName(id));
-    req.onsuccess = req.onerror = req.onblocked = () => resolve();
+    req.onsuccess = () => resolve(true);
+    req.onerror = req.onblocked = () => resolve(false);
   });
 }
 
-/** Deletes the files, the record and the game's save database. */
-export async function deleteGame(id: string): Promise<void> {
+/** What a removal really did: `saves` is null when saves were not requested. */
+export interface RemoveResult {
+  files: boolean;
+  saves: boolean | null;
+}
+
+/**
+ * Optionally deletes the game's saves, then removes the stored files, and drops the list record
+ * last, only when both worked (otherwise the entry stays so it can be retried).
+ */
+export async function deleteGame(id: string, opts: { saves: boolean }): Promise<RemoveResult> {
+  // Saves first: if they cannot be deleted (another tab has the game open) nothing else is
+  // touched, so the entry stays and the owner can simply try again.
+  const saves = opts.saves ? await deleteSaveDatabase(id) : null;
+  if (saves === false) return { files: false, saves };
+  const files = await removeFiles(id);
+  if (!files) return { files, saves };
   await del(REC + id);
-  await removePayload(id);
-  await deleteSaveDatabase(id);
+  return { files, saves };
+}
+
+/** Status line for a finished removal. */
+export function removeSummary(name: string, r: RemoveResult): { ok: boolean; text: string } {
+  const retry = 'Close other tabs using this app and try again.';
+  if (r.saves === false)
+    return {
+      ok: false,
+      text: `Nothing was removed: the saves of "${name}" could not be deleted. ${retry}`,
+    };
+  if (!r.files)
+    return {
+      ok: false,
+      text: `"${name}" could not be removed, so it was kept.${r.saves ? ' Its saves were deleted.' : ''} ${retry}`,
+    };
+  return { ok: true, text: r.saves ? `Removed ${name} and its saves.` : `Removed ${name}.` };
 }
 
 /** Removes payloads that never got a record (interrupted imports). */

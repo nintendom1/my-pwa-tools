@@ -3,9 +3,10 @@ import { ExtrasPrompt } from '../../shell/offline/ExtrasPrompt';
 import { useExtras } from '../../shell/offline/useExtras';
 import { importFile } from './import/importer';
 import { startupPrompt, type StartupPrompt } from './session';
-import { cleanOrphans, deleteGame, listGames } from './store';
+import { cleanOrphans, deleteGame, listGames, removeSummary } from './store';
 import type { GameRecord } from './types';
 import { Library } from './ui/Library';
+import { RemoveDialog } from './ui/RemoveDialog';
 import { checkRuntime, type RuntimeStatus } from './player/host';
 import { Player } from './ui/Player';
 import { readAck, readMarker, writeAck, writeMarker } from './ui/persist';
@@ -23,6 +24,8 @@ export default function RenpyPlayer() {
   const [acked, setAcked] = useState(readAck);
   const [busy, setBusy] = useState<{ fraction: number; label: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<GameRecord | null>(null);
   const [playing, setPlaying] = useState<GameRecord | null>(null);
   const [crashes, setCrashes] = useState(0);
   const [prompt, setPrompt] = useState<StartupPrompt>(() => startupPrompt(readMarker()));
@@ -61,10 +64,21 @@ export default function RenpyPlayer() {
     else setError(result.message);
   };
 
-  const remove = async (g: GameRecord) => {
-    if (!confirm(`Delete "${g.name}" and its saves from this device?`)) return;
-    await deleteGame(g.id);
-    await refresh();
+  const remove = async (g: GameRecord, saves: boolean) => {
+    setRemoving(null);
+    setError(null);
+    setNotice(null);
+    setBusy({ fraction: 0, label: 'Removing' }); // blocks import and Play until it is finished
+    let line: { ok: boolean; text: string };
+    try {
+      line = removeSummary(g.name, await deleteGame(g.id, { saves }));
+    } catch {
+      line = { ok: false, text: `"${g.name}" could not be removed. Try again.` };
+    }
+    await refresh().catch(() => undefined);
+    setBusy(null);
+    if (line.ok) setNotice(line.text);
+    else setError(line.text);
   };
 
   if (playing)
@@ -132,13 +146,12 @@ export default function RenpyPlayer() {
             {gone && (
               <button
                 class="rp-danger"
-                onClick={async () => {
+                onClick={() => {
                   setPrompt({ kind: 'none' });
-                  await deleteGame(gone.id);
-                  await refresh();
+                  setRemoving(gone);
                 }}
               >
-                Delete game
+                Remove game
               </button>
             )}
           </div>
@@ -152,17 +165,19 @@ export default function RenpyPlayer() {
             : 'The game engine is not in this build.'}
         </p>
       )}
+      <RemoveDialog game={removing} onCancel={() => setRemoving(null)} onRemove={remove} />
       {acked && (
         <Library
           games={games}
           busy={busy}
           error={error}
+          notice={notice}
           onPick={pick}
           onPlay={(g) => {
             setCrashes(0);
             setPlaying(g);
           }}
-          onDelete={remove}
+          onDelete={setRemoving}
         />
       )}
     </div>

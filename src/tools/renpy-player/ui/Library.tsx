@@ -11,12 +11,13 @@ interface Props {
   games: GameRecord[];
   busy: { fraction: number; label: string } | null;
   error: string | null;
+  notice?: string | null;
   onPick: (file: File) => void;
   onPlay: (g: GameRecord) => void;
   onDelete: (g: GameRecord) => void;
 }
 
-export function Library({ games, busy, error, onPick, onPlay, onDelete }: Props) {
+export function Library({ games, busy, error, notice, onPick, onPlay, onDelete }: Props) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div class="rp-lib">
@@ -49,6 +50,11 @@ export function Library({ games, busy, error, onPick, onPlay, onDelete }: Props)
           {error}
         </p>
       )}
+      {notice && (
+        <p class="rp-hint" role="status">
+          {notice}
+        </p>
+      )}
       {games.length === 0 ? (
         <p class="rp-hint">No games yet.</p>
       ) : (
@@ -62,9 +68,16 @@ export function Library({ games, busy, error, onPick, onPlay, onDelete }: Props)
                   Ren'Py {g.engineVersion}
                 </span>
               </div>
-              <button onClick={() => onPlay(g)}>Play</button>
-              <button class="rp-danger" onClick={() => onDelete(g)} aria-label={`Delete ${g.name}`}>
-                Delete
+              <button disabled={!!busy} onClick={() => onPlay(g)}>
+                Play
+              </button>
+              <button
+                class="rp-danger"
+                disabled={!!busy}
+                onClick={() => onDelete(g)}
+                aria-label={`Remove ${g.name}`}
+              >
+                Remove
               </button>
             </li>
           ))}
