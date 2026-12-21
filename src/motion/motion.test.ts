@@ -170,13 +170,29 @@ describe('pull-out menu', () => {
     expect(frame().expanded).toBe(false);
   });
 
-  it('with reduced motion snaps on tap but still follows a drag', () => {
-    const { motion, busy, frame } = setup(true);
+  it('with reduced motion still glides on tap and release, without a row cascade', () => {
+    const { motion, advance, busy, frame } = setup(true);
+    const elapsed: Array<number | null> = [];
     motion.open();
+    expect(frame().width).toBeLessThan(280); // not instant
+    expect(busy()).toBe(true);
+    for (let i = 0; i < 40; i++) {
+      advance(16);
+      elapsed.push(frame().elapsed);
+    }
     expect(frame()).toMatchObject({ width: 280, height: 700, elapsed: null });
+    expect(elapsed.every((e) => e === null)).toBe(true);
     expect(busy()).toBe(false);
+
     motion.dragStart();
     motion.dragMove(-100);
+    advance(16);
     expect(frame().width).toBe(180);
+    motion.dragEnd(-1); // flick closed: springs from 180, never jumps
+    advance(16);
+    expect(frame().width).toBeGreaterThan(44);
+    expect(frame().width).toBeLessThan(180);
+    advance(2000);
+    expect(frame()).toMatchObject({ expanded: false, width: 44, height: 44 });
   });
 });
