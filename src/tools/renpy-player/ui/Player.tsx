@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { confirmLeave, setLeaveGuard } from '../../../shell/leaveGuard';
 import { ExtrasPrompt } from '../../../shell/offline/ExtrasPrompt';
 import { useExtras } from '../../../shell/offline/useExtras';
 import { holdUpdate } from '../../../shell/sw';
@@ -172,24 +173,44 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
     };
   }, [game, onCrashes]);
 
-  /** Leaves the game: ask for a save sync, wait briefly for it, then drop the iframe. */
-  const close = () => {
-    const w = frame.current?.contentWindow;
-    if (!w || stage.kind !== 'running') return onClose();
-    let finished = false;
-    const done = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      window.removeEventListener('message', wait);
-      onClose();
-    };
-    const wait = (e: MessageEvent) => {
-      if (e.source === w && (e.data as HostMessage)?.type === 'saved') done();
-    };
-    window.addEventListener('message', wait);
-    w.postMessage({ type: 'sync' }, location.origin);
-    const timer = setTimeout(done, 1500);
+  /** Asks the game to flush its saves and waits briefly for the answer. */
+  const syncSaves = () =>
+    new Promise<void>((resolve) => {
+      const w = frame.current?.contentWindow;
+      if (!w) return resolve();
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        window.removeEventListener('message', wait);
+        resolve();
+      };
+      const wait = (e: MessageEvent) => {
+        if (e.source === w && (e.data as HostMessage)?.type === 'saved') done();
+      };
+      window.addEventListener('message', wait);
+      w.postMessage({ type: 'sync' }, location.origin);
+      const timer = setTimeout(done, 1500);
+    });
+  const live_ = stage.kind === 'running' || stage.kind === 'preparing';
+  const syncRef = useRef(syncSaves);
+  syncRef.current = syncSaves;
+
+  // A launching or running game must not be left silently; every other screen releases the guard.
+  useEffect(() => {
+    if (!live_) return;
+    setLeaveGuard({ beforeLeave: () => syncRef.current() });
+    return () => setLeaveGuard(false);
+  }, [live_]);
+
+  /** The X: confirm while a game is launching or running, then save-sync and close. */
+  const close = async () => {
+    if (live_ && !(await confirmLeave())) {
+      frame.current?.contentWindow?.focus();
+      return;
+    }
+    onClose();
   };
   const onClose = () => {
     writeMarker(null);

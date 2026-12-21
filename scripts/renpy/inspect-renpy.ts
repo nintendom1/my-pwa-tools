@@ -223,6 +223,14 @@ const play = async (page: Page) => {
 };
 const closeGame = async (page: Page) => {
   await page.getByRole('button', { name: 'Close game' }).first().click();
+  const leave = page.getByRole('button', { name: 'Leave game' });
+  if (
+    await leave.waitFor({ timeout: 2000 }).then(
+      () => true,
+      () => false,
+    )
+  )
+    await leave.click();
   await page.locator('iframe.rp-frame').waitFor({ state: 'detached', timeout: 15000 });
 };
 const stage = (page: Page) => page.locator('.rp-panel h2').first();
@@ -412,6 +420,211 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
     if (errors.length) record(b, 'no uncaught page errors', false, errors[0]);
     else record(b, 'no uncaught page errors', true);
     await ctx.close();
+
+    // 3b. Leave-game confirmation.
+    {
+      const c = await newContext(browser);
+      const p = await c.newPage();
+      const modal = p.locator('dialog.leave[open]');
+      const hashNow = () => p.evaluate(() => location.hash);
+      const gameRunning = async () => (await p.locator('iframe.rp-frame').count()) === 1;
+      const sidebarTool = (name: string) =>
+        p.locator('nav[aria-label="Tools"]').getByText(name, { exact: true }).first();
+      const expectModal = async () => {
+        await modal.waitFor({ timeout: 5000 });
+        if ((await modal.count()) !== 1) throw new Error('modals stacked');
+      };
+      await check(b, 'leave: set up a running game', async () => {
+        await open(p);
+        await importFile(p, files['fixture-inzip']);
+        await p
+          .getByRole('button', { name: 'Play', exact: true })
+          .first()
+          .waitFor({ timeout: 120000 });
+        await play(p);
+      });
+      await check(b, 'leave: X shows the modal, Stay keeps the game running', async () => {
+        const before = await shot(p);
+        await p.getByRole('button', { name: 'Close game' }).first().click();
+        await expectModal();
+        const focused = await p.evaluate(() => document.activeElement?.textContent);
+        if (focused !== 'Stay') throw new Error(`focus is on "${focused}"`);
+        for (const [scheme, vp] of [
+          ['light', { width: 390, height: 780 }],
+          ['dark', { width: 390, height: 780 }],
+          ['light', { width: 1100, height: 800 }],
+          ['dark', { width: 1100, height: 800 }],
+        ] as const) {
+          await p.emulateMedia({ colorScheme: scheme });
+          await p.setViewportSize(vp);
+          await p.waitForTimeout(200);
+          await p.screenshot({ path: join(SHOTS, `${b}-leave-${scheme}-${vp.width}.png`) });
+        }
+        await p.emulateMedia({ colorScheme: null });
+        await p.setViewportSize({ width: 1100, height: 800 });
+        await p.keyboard.press('Escape');
+        await p.waitForTimeout(300);
+        if (await modal.count()) throw new Error('Esc did not close the modal');
+        if (!(await gameRunning())) throw new Error('game gone after Stay');
+        await p.getByRole('button', { name: 'Close game' }).first().click();
+        await expectModal();
+        await p.mouse.click(3, 3); // backdrop
+        await p.waitForTimeout(300);
+        if (await modal.count()) throw new Error('backdrop did not close the modal');
+        await p.waitForTimeout(500);
+        const after = await shot(p);
+        if ((await imageDiff(c, before, after)) > 25) throw new Error('game state changed');
+        if (await stage(p).count()) throw new Error('game stopped');
+      });
+      await check(
+        b,
+        'leave: menu tool change asks, Stay keeps hash and game, Leave navigates',
+        async () => {
+          await sidebarTool('Branding').click();
+          await expectModal();
+          await p.getByRole('button', { name: 'Stay' }).click();
+          await p.waitForTimeout(400);
+          if (!(await hashNow()).includes('renpy-player'))
+            throw new Error(`hash ${await hashNow()}`);
+          if (!(await gameRunning())) throw new Error('game gone');
+          await sidebarTool('Branding').click();
+          await expectModal();
+          await p.getByRole('button', { name: 'Leave game' }).click();
+          await p.waitForFunction(() => location.hash.includes('branding'), null, {
+            timeout: 15000,
+          });
+          if (await modal.count()) throw new Error('modal still open');
+        },
+      );
+      await check(b, 'leave: no modal with no game running', async () => {
+        await sidebarTool("Ren'Py Player").click();
+        await p.waitForFunction(() => location.hash.includes('renpy-player'), null, {
+          timeout: 15000,
+        });
+        await p.waitForTimeout(500);
+        await sidebarTool('Branding').click();
+        await p.waitForFunction(() => location.hash.includes('branding'), null, { timeout: 15000 });
+        if (await modal.count()) throw new Error('modal shown');
+      });
+      await check(
+        b,
+        'leave: browser Back asks, Stay restores the hash, Leave goes back',
+        async () => {
+          await sidebarTool("Ren'Py Player").click();
+          await p
+            .getByRole('button', { name: 'Play', exact: true })
+            .first()
+            .waitFor({ timeout: 30000 });
+          await play(p);
+          const before = await p.evaluate(() => [history.length, history.state?.idx]);
+          await p.goBack();
+          await expectModal();
+          await p.getByRole('button', { name: 'Stay' }).click();
+          await p.waitForTimeout(400);
+          const after = await p.evaluate(() => [history.length, history.state?.idx]);
+          if (JSON.stringify(before) !== JSON.stringify(after))
+            throw new Error(`history changed by Stay: ${before} -> ${after}`);
+          // The entry before the game must still be there: Back again, Leave, lands on it.
+          await p.goBack();
+          await expectModal();
+          await p.getByRole('button', { name: 'Leave game' }).click();
+          await p.waitForFunction(() => !location.hash.includes('renpy-player'), null, {
+            timeout: 15000,
+          });
+          await p.goForward();
+          await p.waitForFunction(() => location.hash.includes('renpy-player'), null, {
+            timeout: 15000,
+          });
+          await p.getByRole('button', { name: 'Play', exact: true }).first().waitFor();
+          await play(p);
+          if (!(await hashNow()).includes('renpy-player'))
+            throw new Error(`hash ${await hashNow()}`);
+          if (!(await gameRunning())) throw new Error('game gone');
+          await p.evaluate(() => (location.hash = '#/tools/branding'));
+          await expectModal();
+          await p.getByRole('button', { name: 'Leave game' }).click();
+          await p.waitForFunction(() => location.hash.includes('branding'), null, {
+            timeout: 15000,
+          });
+          await p.waitForTimeout(500);
+          if (await p.locator('iframe.rp-frame').count()) throw new Error('game still mounted');
+        },
+      );
+      await check(b, 'leave: two quick navigations never stack modals', async () => {
+        await sidebarTool("Ren'Py Player").click();
+        await p
+          .getByRole('button', { name: 'Play', exact: true })
+          .first()
+          .waitFor({ timeout: 30000 });
+        await play(p);
+        await p.evaluate(() => {
+          location.hash = '#/settings';
+          location.hash = '#/tools/branding';
+        });
+        await expectModal();
+        await p.waitForTimeout(500);
+        if ((await p.locator('dialog.leave').count()) !== 1) throw new Error('stacked');
+        await p.getByRole('button', { name: 'Stay' }).click();
+        await p.waitForTimeout(400);
+        if (!(await gameRunning())) throw new Error('game gone');
+        if (await modal.count()) throw new Error('second modal appeared');
+      });
+      await check(b, 'leave: X then Leave returns to the list', async () => {
+        await p.getByRole('button', { name: 'Close game' }).first().click();
+        await expectModal();
+        await p.getByRole('button', { name: 'Leave game' }).click();
+        await p.locator('iframe.rp-frame').waitFor({ state: 'detached', timeout: 15000 });
+        await p
+          .getByRole('button', { name: 'Play', exact: true })
+          .first()
+          .waitFor({ timeout: 10000 });
+      });
+      await check(
+        b,
+        'leave: stopped screen exits without a modal and releases the guard',
+        async () => {
+          await play(p);
+          const fr = p.frames().find((f) => f !== p.mainFrame());
+          if (!fr) throw new Error('no game frame');
+          await fr.evaluate(() => {
+            try {
+              (window as unknown as { abort: (m: string) => void }).abort('drill');
+            } catch {
+              /* expected */
+            }
+          });
+          await stage(p).waitFor({ timeout: 15000 });
+          await sidebarTool('Branding').click();
+          await p.waitForFunction(() => location.hash.includes('branding'), null, {
+            timeout: 15000,
+          });
+          if (await modal.count()) throw new Error('modal on stopped screen');
+          await sidebarTool("Ren'Py Player").click();
+          await p
+            .getByRole('button', { name: 'Play', exact: true })
+            .first()
+            .waitFor({ timeout: 30000 });
+          await play(p);
+          await fr.evaluate(() => 0).catch(() => undefined);
+          const f2 = p.frames().find((f) => f !== p.mainFrame());
+          await f2?.evaluate(() => {
+            try {
+              (window as unknown as { abort: (m: string) => void }).abort('drill');
+            } catch {
+              /* expected */
+            }
+          });
+          await stage(p).waitFor({ timeout: 15000 });
+          await p.getByRole('button', { name: 'Back to list' }).click();
+          await p
+            .getByRole('button', { name: 'Play', exact: true })
+            .first()
+            .waitFor({ timeout: 10000 });
+          if (await modal.count()) throw new Error('modal on stopped screen X');
+        },
+      );
+      await c.close();
+    }
 
     // 3. Broken input: readable errors, app stays usable.
     const bad: [string, { name: string; buffer: Buffer }][] = [

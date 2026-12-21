@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { confirmLeave, isGuarded, leaveRequest, setLeaveGuard } from '../../shell/leaveGuard';
 import { classifyArchive, parseRemoteFiles, planImport, PINNED_VERSION } from './import/detect';
 import { isSafePath, readEntryText, readZipEntries, ZipError } from './import/zip';
 import {
@@ -222,5 +223,48 @@ describe('session state machine', () => {
       'b',
       'c',
     ]);
+  });
+});
+
+describe('leave guard', () => {
+  it('lets everything through without a guard', async () => {
+    setLeaveGuard(false);
+    expect(await confirmLeave()).toBe(true);
+  });
+
+  it('stay resolves false and keeps the guard; leave runs beforeLeave and resolves true but keeps the guard until the tool goes away', async () => {
+    let synced = 0;
+    setLeaveGuard({ beforeLeave: () => void synced++ });
+    const stay = confirmLeave();
+    leaveRequest.value?.resolve(false);
+    expect(await stay).toBe(false);
+    expect(isGuarded()).toBe(true);
+    expect(synced).toBe(0);
+    const leave = confirmLeave();
+    leaveRequest.value?.resolve(true);
+    expect(await leave).toBe(true);
+    expect(synced).toBe(1);
+    expect(isGuarded()).toBe(true); // a cancelled navigation must leave the game protected
+    setLeaveGuard(false);
+  });
+
+  it('stays single-flight while beforeLeave is still saving', async () => {
+    let finish = () => {};
+    setLeaveGuard({ beforeLeave: () => new Promise<void>((r) => (finish = r)) });
+    const first = confirmLeave();
+    leaveRequest.value?.resolve(true);
+    expect(await confirmLeave()).toBe(false); // e.g. Back pressed during the save
+    finish();
+    expect(await first).toBe(true);
+    setLeaveGuard(false);
+  });
+
+  it('never stacks: a second request while one is open resolves false', async () => {
+    setLeaveGuard(true);
+    const first = confirmLeave();
+    expect(await confirmLeave()).toBe(false);
+    leaveRequest.value?.resolve(false);
+    expect(await first).toBe(false);
+    setLeaveGuard(false);
   });
 });

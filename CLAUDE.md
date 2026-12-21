@@ -7,6 +7,7 @@ Preact + Vite + TypeScript PWA hosting small client-side tools, deployed to GitH
 - `npm run dev` / `build` / `preview`
 - `npm test` (Vitest, must stay fast), `npm run lint`, `npm run typecheck`
 - `npm run inspect` runs Playwright against the build and writes screenshots to `.inspect/` (inspection only, no visual tests)
+- Playwright scripts (`npm run inspect`, `scripts/renpy/inspect-renpy.ts`) are long-running local verification: never add them to GitHub workflows or the deploy flow. CI stays lint, typecheck, unit tests and build.
 
 ## Layout
 
