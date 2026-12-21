@@ -59,6 +59,34 @@ async function cacheBytes(name: string): Promise<number | null> {
   return total;
 }
 
+/** A real file: not an error page and not the SPA's index.html that a dev server falls back to. */
+export const isUsableResponse = (res: Response): boolean =>
+  res.ok && !(res.headers.get('content-type') ?? '').toLowerCase().includes('text/html');
+
+/** Whether a service worker is active for this page; `null` when they are unsupported. */
+export const serviceWorkerActive = (): Promise<boolean | null> =>
+  safe(async () => {
+    if (!('serviceWorker' in navigator)) return null;
+    return Boolean((await navigator.serviceWorker.getRegistration())?.active);
+  }, null);
+
+async function precacheNames(): Promise<string[]> {
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg?.active) return [];
+  return (await caches.keys()).filter((n) => n.includes('precache') && n.includes(reg.scope));
+}
+
+/** Size of this app's own precache (the shared "App" segment); null when it cannot be read. */
+export const precacheBytes = (): Promise<number | null> =>
+  safe(async () => {
+    if (!('serviceWorker' in navigator) || !('caches' in window)) return null;
+    const names = await precacheNames();
+    if (names.length === 0) return null;
+    let total = 0;
+    for (const n of names) total += (await cacheBytes(n)) ?? 0;
+    return total;
+  }, null);
+
 /**
  * The Workbox precache is complete once its worker finished installing (install fails otherwise).
  * Still checked against this app's own cache: Workbox names it after the worker's scope, and the
@@ -67,11 +95,7 @@ async function cacheBytes(name: string): Promise<number | null> {
 export const precacheComplete = (): Promise<boolean | null> =>
   safe(async () => {
     if (!('serviceWorker' in navigator) || !('caches' in window)) return null;
-    const reg = await navigator.serviceWorker.getRegistration();
-    if (!reg?.active) return false;
-    const names = (await caches.keys()).filter(
-      (n) => n.includes('precache') && n.includes(reg.scope),
-    );
+    const names = await precacheNames();
     if (names.length === 0) return false;
     const own = [
       ...document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
@@ -97,8 +121,15 @@ export const cachedExtras = (extras: OfflineExtra[]): Promise<Set<string> | null
         const urls = await extra.urls();
         if (urls.length === 0 || !(await caches.has(extra.cacheName))) return false;
         const cache = await caches.open(extra.cacheName);
-        for (const u of urls) if (!(await cache.match(u))) return false;
-        return true;
+        let all = true;
+        for (const u of urls) {
+          const res = await cache.match(u);
+          if (res && isUsableResponse(res)) continue;
+          // Junk cached earlier (for example an HTML fallback) heals to "needs download".
+          if (res) await safe(() => cache.delete(u), false);
+          all = false;
+        }
+        return all;
       }, false);
       if (ok) found.add(extra.id);
     }
@@ -110,7 +141,14 @@ export async function downloadExtra(extra: OfflineExtra): Promise<void> {
   const urls = await extra.urls();
   if (urls.length === 0) throw new Error('Nothing to download');
   const cache = await caches.open(extra.cacheName);
-  await cache.addAll(urls);
+  for (const url of urls) {
+    const res = await fetch(url);
+    if (!isUsableResponse(res)) {
+      await safe(() => cache.delete(url), false);
+      throw new Error('The server did not return the file');
+    }
+    await cache.put(url, res);
+  }
 }
 
 async function opfsDirBytes(dir: FileSystemDirectoryHandle): Promise<number> {
@@ -158,7 +196,10 @@ export async function readEntries(tools: { offline?: ToolOffline }[]): Promise<R
       }
     });
   }
-  const cacheNames = new Set(storages.flatMap((s) => s.cacheNames ?? []));
+  const cacheNames = new Set([
+    ...storages.flatMap((s) => s.cacheNames ?? []),
+    ...tools.flatMap((t) => t.offline?.extras?.map((e) => e.cacheName) ?? []),
+  ]);
   for (const name of cacheNames) {
     await attempt(async () => {
       const bytes = await cacheBytes(name);

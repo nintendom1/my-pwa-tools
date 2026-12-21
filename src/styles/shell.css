@@ -420,3 +420,46 @@ button.setting-row {
   background: #c0392b;
   color: #fff;
 }
+
+.size-bar {
+  display: flex;
+  height: 16px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.size-bar > span {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.size-bar-empty {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--surface),
+    var(--surface) 6px,
+    var(--border) 6px,
+    var(--border) 12px
+  );
+}
+.size-legend {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.size-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.size-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.size-name {
+  flex: 1;
+}

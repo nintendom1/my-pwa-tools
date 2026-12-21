@@ -10,6 +10,12 @@
   --glass: rgb(249 251 253 / 68%);
   --glass-edge: rgb(156 163 175 / 35%);
   --select: rgb(37 99 235 / 14%);
+  --seg-1: #2563eb;
+  --seg-2: #0d9488;
+  --seg-3: #d97706;
+  --seg-4: #9333ea;
+  --seg-5: #db2777;
+  --seg-6: #6b7280;
 }
 :root {
   --accent: #2563eb;
@@ -33,6 +39,12 @@
     --glass: rgb(24 28 34 / 67%);
     --glass-edge: rgb(156 163 175 / 28%);
     --select: rgb(100 149 255 / 22%);
+    --seg-1: #6ea0ff;
+    --seg-2: #2dd4bf;
+    --seg-3: #fbbf24;
+    --seg-4: #c084fc;
+    --seg-5: #f472b6;
+    --seg-6: #9aa0a8;
   }
 }
 [data-theme='dark'] {
@@ -45,4 +57,10 @@
   --glass: rgb(24 28 34 / 67%);
   --glass-edge: rgb(156 163 175 / 28%);
   --select: rgb(100 149 255 / 22%);
+  --seg-1: #6ea0ff;
+  --seg-2: #2dd4bf;
+  --seg-3: #fbbf24;
+  --seg-4: #c084fc;
+  --seg-5: #f472b6;
+  --seg-6: #9aa0a8;
 }

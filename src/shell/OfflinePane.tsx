@@ -9,13 +9,15 @@ import {
   isOnline,
   isPersisted,
   isSafari,
+  precacheBytes,
   precacheComplete,
   readEntries,
   requestPersist,
+  serviceWorkerActive,
   type StorageEstimate,
 } from './offline/probes';
-import { buildToolReports, formatBytes } from './offline/report';
-import type { OfflineExtra, ToolReport } from './offline/types';
+import { buildSizeSegments, buildToolReports, formatBytes } from './offline/report';
+import type { OfflineExtra, SizeSegment, ToolReport } from './offline/types';
 import { offlineReady, swActive, swSupported, updatePending } from './sw';
 
 interface Snapshot {
@@ -24,6 +26,9 @@ interface Snapshot {
   estimate: StorageEstimate | null;
   persisted: boolean | null;
   reports: ToolReport[];
+  segments: SizeSegment[];
+  /** False when some size could not be read, so the bar would mislead. */
+  sizesKnown: boolean;
 }
 
 const yesNo = (v: boolean | null) => (v === null ? 'Unknown' : v ? 'Yes' : 'No');
@@ -41,14 +46,17 @@ async function probeAll(): Promise<Snapshot> {
   const extrasByTool = new Map<string, OfflineExtra[]>(
     tools.map((t) => [t.id, t.offline?.extras ?? []]),
   );
-  const [online, installed, estimate, persisted, precache, entries] = await Promise.all([
-    guard(isOnline, true),
-    guard(isInstalled, null),
-    guard(estimateStorage, null),
-    guard(isPersisted, null),
-    guard(precacheComplete, null),
-    guard(() => readEntries(tools), null),
-  ]);
+  const [online, installed, estimate, persisted, precache, entries, sw, appBytes] =
+    await Promise.all([
+      guard(isOnline, true),
+      guard(isInstalled, null),
+      guard(estimateStorage, null),
+      guard(isPersisted, null),
+      guard(precacheComplete, null),
+      guard(() => readEntries(tools), null),
+      guard(serviceWorkerActive, null),
+      guard(precacheBytes, null),
+    ]);
   const cachedByTool = new Map<string, Set<string>>();
   let cacheKnown = true;
   for (const [id, extras] of extrasByTool) {
@@ -56,13 +64,58 @@ async function probeAll(): Promise<Snapshot> {
     if (found === null) cacheKnown = false;
     else cachedByTool.set(id, found);
   }
+  const reports = buildToolReports(tools, precache, cacheKnown ? cachedByTool : null, entries, sw);
+  const labels = Object.fromEntries(tools.map((t) => [t.id, t.name]));
   return {
     online,
     installed,
     estimate,
     persisted,
-    reports: buildToolReports(tools, precache, cacheKnown ? cachedByTool : null, entries),
+    reports,
+    segments: buildSizeSegments(reports, appBytes, labels),
+    sizesKnown: entries !== null && reports.every((r) => r.offlineBytes !== 'unknown'),
   };
+}
+
+/** Stacked bar of what the app and each tool keep for offline use; the legend is real text. */
+function SizeBar({ segments, known }: { segments: SizeSegment[]; known: boolean }) {
+  if (!known || segments.length === 0) {
+    return (
+      <>
+        <div class="size-bar size-bar-empty" aria-hidden="true" />
+        <p class="setting-note">
+          {known ? 'Nothing is saved for offline use yet.' : 'Sizes are unknown in this browser.'}
+        </p>
+      </>
+    );
+  }
+  const summary = segments
+    .map((s) => `${s.label} ${formatBytes(s.bytes)}, ${Math.round(s.fraction * 100)}%`)
+    .join('; ');
+  const color = (s: SizeSegment, i: number) => (s.id === 'other' ? 6 : (i % 5) + 1);
+  return (
+    <>
+      <div class="size-bar" role="img" aria-label={`Offline size by part: ${summary}`}>
+        {segments.map((s, i) => (
+          <span
+            key={s.id}
+            style={{ flexGrow: s.fraction, background: `var(--seg-${color(s, i)})` }}
+          />
+        ))}
+      </div>
+      <ul class="size-legend">
+        {segments.map((s, i) => (
+          <li key={s.id}>
+            <span class="size-swatch" style={{ background: `var(--seg-${color(s, i)})` }} />
+            <span class="size-name">{s.label}</span>
+            <span class="info-value">
+              {formatBytes(s.bytes)} · {Math.round(s.fraction * 100)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -77,6 +130,7 @@ function Row({ label, value }: { label: string; value: string }) {
 const READINESS_TEXT = {
   ready: 'Ready offline',
   'needs-download': 'Needs download',
+  unavailable: 'Unavailable',
   unknown: 'Unknown',
 } as const;
 
@@ -196,6 +250,7 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
         />
         <Row label="Kept by the browser" value={snap ? yesNo(snap.persisted) : '…'} />
       </div>
+      {snap && <SizeBar segments={snap.segments} known={snap.sizesKnown} />}
       {snap && snap.persisted !== true && (
         <button
           type="button"
@@ -244,7 +299,8 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
       </div>
       <p class="setting-note">
         Every tool's code is saved with the app. A tool is ready when that is complete and its extra
-        downloads are saved too.
+        downloads are saved too. Unavailable means offline is not active: it needs the installed
+        build, so it stays off in dev and while the app is still installing.
       </p>
 
       <h2>Data per tool</h2>

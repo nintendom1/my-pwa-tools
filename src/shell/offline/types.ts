@@ -39,7 +39,11 @@ export interface RawEntry {
 /** `unknown` means the API is missing or threw, never a guess. */
 export type Size = number | 'unknown';
 
-export type ToolReadiness = 'ready' | 'needs-download' | 'unknown';
+/**
+ * `unavailable`: no active service worker, so offline cannot work in this session (dev, or the
+ * worker is still installing). `needs-download`: a worker is active but something is missing.
+ */
+export type ToolReadiness = 'ready' | 'needs-download' | 'unavailable' | 'unknown';
 
 export interface ToolReport {
   toolId: string;
@@ -47,4 +51,14 @@ export interface ToolReport {
   /** Labels of extras not yet cached. */
   missingExtras: string[];
   dataBytes: Size;
+  /** Declared data plus the caches of the tool's extras. */
+  offlineBytes: Size;
+}
+
+/** One slice of the stacked size bar. `fraction` is 0..1 of the total. */
+export interface SizeSegment {
+  id: string;
+  label: string;
+  bytes: number;
+  fraction: number;
 }
