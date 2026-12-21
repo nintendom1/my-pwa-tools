@@ -217,6 +217,17 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
     );
   };
 
+  const removeExtra = (e: { id: string; label: string; cacheName: string }) => {
+    setArmed(null);
+    return run(
+      `rm:${e.id}`,
+      async () => {
+        if (!(await caches.delete(e.cacheName))) throw new Error('Nothing to remove');
+      },
+      `${e.label} removed. It can be downloaded again from the tool.`,
+    );
+  };
+
   const swText = !swSupported
     ? 'Not supported'
     : swActive.value
@@ -357,13 +368,37 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
                       Cancel
                     </button>
                   )}
+                  {r &&
+                    (t.offline?.extras ?? [])
+                      .filter((e) => !r.missingExtras.includes(e.label))
+                      .map((e) => {
+                        const armedExtra = armed === `x:${e.id}`;
+                        return (
+                          <button
+                            type="button"
+                            key={e.id}
+                            class={`overlay-button pane-button${armedExtra ? ' danger' : ''}`}
+                            disabled={busy !== null}
+                            onClick={() =>
+                              armedExtra ? void removeExtra(e) : setArmed(`x:${e.id}`)
+                            }
+                          >
+                            {busy === `rm:${e.id}`
+                              ? 'Removing…'
+                              : armedExtra
+                                ? 'Tap again to remove'
+                                : `Remove ${e.label}`}
+                          </button>
+                        );
+                      })}
                 </div>
               </div>
             );
           })}
       </div>
       <p class="setting-note">
-        Clear removes only that tool's saved data. Settings stay as they are.
+        Clear removes only that tool's saved data. Settings stay as they are. Downloaded add-ons
+        (such as the game engine) are removed with their own button and can be downloaded again.
       </p>
       <p class="setting-note" role="status">
         {message}

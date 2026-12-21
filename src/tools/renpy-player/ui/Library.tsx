@@ -1,4 +1,5 @@
 import { useRef } from 'preact/hooks';
+import { PINNED_VERSION } from '../import/detect';
 import type { GameRecord } from '../types';
 
 export function formatSize(bytes: number): string {
@@ -39,6 +40,7 @@ export function Library({ games, busy, error, notice, onPick, onPlay, onDelete }
       <p class="rp-hint">
         Pick a Ren'Py web export zip (or its game.zip). Files stay on this device.
       </p>
+      <p class="rp-hint">Game engine: Ren'Py {PINNED_VERSION}</p>
       {busy && (
         <div class="rp-progress" role="status">
           <progress max={1} value={busy.fraction} />
