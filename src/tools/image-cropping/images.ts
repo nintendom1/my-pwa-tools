@@ -43,6 +43,7 @@ export async function readPhoto(
   file: File,
 ): Promise<{ photo: Photo; preview: ImageBitmap } | null> {
   try {
+    heicDecoderMissing.value = false;
     let source: File = file;
     let full: ImageBitmap;
     try {
@@ -54,7 +55,7 @@ export async function readPhoto(
         source = await heicToJpeg(file);
       } catch (e) {
         // Offline without the decoder cached: let the notice offer "Download now" instead.
-        if (!navigator.onLine || (e as Error).message.includes('could not be loaded')) {
+        if ((e as Error).message.includes('could not be loaded')) {
           heicDecoderMissing.value = true;
           notice.value = 'This photo needs the HEIC decoder, which is not downloaded yet.';
         }

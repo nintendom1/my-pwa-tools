@@ -73,7 +73,8 @@ async function probeAll(): Promise<Snapshot> {
     persisted,
     reports,
     segments: buildSizeSegments(reports, appBytes, labels),
-    sizesKnown: entries !== null && reports.every((r) => r.offlineBytes !== 'unknown'),
+    sizesKnown:
+      entries !== null && appBytes !== null && reports.every((r) => r.offlineBytes !== 'unknown'),
   };
 }
 

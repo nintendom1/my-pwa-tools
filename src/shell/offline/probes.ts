@@ -81,7 +81,6 @@ export const precacheBytes = (): Promise<number | null> =>
   safe(async () => {
     if (!('serviceWorker' in navigator) || !('caches' in window)) return null;
     const names = await precacheNames();
-    if (names.length === 0) return null;
     let total = 0;
     for (const n of names) total += (await cacheBytes(n)) ?? 0;
     return total;

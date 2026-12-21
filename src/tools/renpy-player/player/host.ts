@@ -1,6 +1,8 @@
 // Our own host page for the pinned runtime, loaded in an iframe via srcdoc (same origin). It has the
 // stock DOM ids the runtime expects, redirects game/<remote path> requests to blob URLs, gives the
 // game its own save database and reports everything to the shell with postMessage (HostMessage).
+import { isUsableResponse } from '../../../shell/offline/probes';
+
 export const RUNTIME_VERSION = '8.6.2';
 export const RUNTIME_FILES = ['renpy.wasm', 'renpy.data', 'renpy.js', 'renpy-pre.js'];
 
@@ -80,13 +82,29 @@ export function buildHostHtml(config: HostConfig): string {
 
 export type RuntimeStatus = 'ok' | 'offline' | 'missing';
 
+async function runtimeFullyCached(): Promise<boolean> {
+  try {
+    const cache = await caches.open(`renpy-runtime-${RUNTIME_VERSION}`);
+    for (const url of runtimeUrls()) {
+      const res = await cache.match(url);
+      if (!res || !isUsableResponse(res)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Checks the pinned runtime is reachable: cached or online; a 404 or an HTML fallback is "missing". */
 export async function checkRuntime(): Promise<RuntimeStatus> {
   try {
     const res = await fetch(new URL(runtimeBase() + 'renpy-pre.js', location.href).href);
     void res.body?.cancel().catch(() => undefined);
     const type = res.headers.get('content-type') ?? '';
-    return res.ok && !type.includes('text/html') ? 'ok' : 'missing';
+    if (!res.ok || type.includes('text/html')) return 'missing';
+    // Offline, renpy-pre.js alone may come from a partial cache: every engine file must be there.
+    if (!navigator.onLine && !(await runtimeFullyCached())) return 'offline';
+    return 'ok';
   } catch {
     return 'offline';
   }
