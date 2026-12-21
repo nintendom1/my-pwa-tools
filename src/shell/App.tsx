@@ -3,6 +3,7 @@ import { createClock } from '../motion/clock';
 import { reducedMotion } from '../motion/reducedMotion';
 import { motionTokens } from '../motion/tokens';
 import { tools } from '../tools/registry';
+import { LeaveDialog } from './LeaveDialog';
 import { MotionShell } from './MotionShell';
 import { navigate, routing, shellNavigator } from './router';
 import { SETTINGS_ID } from './routes';
@@ -19,19 +20,22 @@ export function App() {
   }, [reduced]);
 
   return (
-    <MotionShell
-      appName="My PWA Tools"
-      items={tools}
-      footer={[settingsItem]}
-      nav={shellNavigator}
-      onSelect={navigate}
-      onCancel={routing.cancel}
-      tokens={motionTokens}
-      clock={clock}
-      reduced={reduced}
-      canPin={isDesktop.value}
-      pinned={isDesktop.value && !sidebarCollapsed.value}
-      onPinChange={(pinned) => (sidebarCollapsed.value = !pinned)}
-    />
+    <>
+      <MotionShell
+        appName="My PWA Tools"
+        items={tools}
+        footer={[settingsItem]}
+        nav={shellNavigator}
+        onSelect={navigate}
+        onCancel={routing.cancel}
+        tokens={motionTokens}
+        clock={clock}
+        reduced={reduced}
+        canPin={isDesktop.value}
+        pinned={isDesktop.value && !sidebarCollapsed.value}
+        onPinChange={(pinned) => (sidebarCollapsed.value = !pinned)}
+      />
+      <LeaveDialog />
+    </>
   );
 }

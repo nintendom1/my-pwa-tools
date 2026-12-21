@@ -18,6 +18,13 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - uses: actions/cache@v4
+        id: renpy-cache
+        with:
+          path: vendor/renpy-web
+          key: renpy-runtime-${{ hashFiles('scripts/renpy/runtime.lock.json') }}
+      - run: npm run renpy:fetch
+        if: steps.renpy-cache.outputs.cache-hit != 'true'
       - run: npm run build
   pr-title:
     if: github.event_name == 'pull_request'

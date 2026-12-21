@@ -23,3 +23,13 @@ GNU Lesser General Public License v3.0 (https://www.gnu.org/licenses/lgpl-3.0.ht
   when a HEIC photo needs converting and the browser cannot decode HEIC itself. It is not
   merged into the app's main code, so it can be replaced by a modified build of the
   library. Source code for libheif-js and libheif is available at the addresses above.
+
+MIT licence (Ren'Py engine) with LGPL-2.1 and other licences for bundled libraries
+  Ren'Py 8.6.2 web runtime      https://www.renpy.org/
+  Licence details               https://www.renpy.org/doc/html/license.html
+  Source tarball                https://www.renpy.org/dl/8.6.2/renpy-8.6.2-source.tar.bz2
+
+  The Ren'Py runtime (renpy.wasm, renpy.data, renpy.js, renpy-pre.js, under /renpy/8.6.2/)
+  is a set of separate files that is downloaded only when a game is played. It is not merged
+  into the app's main code, so it can be replaced by a modified build. Its licence text is
+  shipped next to it as /renpy/8.6.2/LICENSE.txt. Source code is available at the address above.

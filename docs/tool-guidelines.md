@@ -22,6 +22,7 @@ The shell header already shows the tool's name, so don't add a page title of you
 Add an optional `offline` field to the tool's registry entry so the Settings > "Offline and storage" pane can show it:
 
 - `extras`: pieces fetched on first use and not in the precache (`id`, `label`, `cacheName`, `urls()`, optional `approxBytes`). The pane offers "Download now" until each is cached; a tool is only "ready offline" once all are.
+- In-tool prompt: `useExtras(toolId, onDone)` and `<ExtrasPrompt extras={...} />` (`src/shell/offline/`) show "<label> not downloaded (~size)" with "Download now" (disabled with an explanation when offline). Show it only where a download changes the outcome (the extra is unreachable offline, or a service worker is active to keep it); never for something that is not in the build.
 - `storage`: everything the tool keeps, as `idbKeyPrefixes`, `cacheNames`, `opfsDirs` and `localStorageKeys`. "Clear" deletes exactly these and nothing else, so declare all of it and keep keys under a tool-specific prefix.
 
 If the tool holds state in memory, export `resetState()` from its module: it runs after Clear so autosave does not write the old data back.

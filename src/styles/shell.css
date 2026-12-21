@@ -474,3 +474,77 @@ button.setting-row {
 .size-name {
   flex: 1;
 }
+
+/* In-tool "not downloaded" prompt (src/shell/offline/ExtrasPrompt.tsx). */
+.extras-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+.extras-prompt-button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.extras-prompt-button:disabled {
+  opacity: 0.5;
+}
+.extras-prompt-note {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.extras-prompt-error {
+  color: var(--danger);
+}
+
+/* Leave-the-game confirmation (native <dialog>, no motion). */
+.leave {
+  max-width: min(92vw, 380px);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--fg);
+}
+.leave::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.leave h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.leave p {
+  margin: 0 0 16px;
+}
+.leave-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.leave-actions button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.leave-actions button.leave-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
