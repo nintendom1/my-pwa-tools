@@ -1,6 +1,6 @@
 # Ren'Py web spike (issue #19, Phase 1): recon findings
 
-Status: B1 recon. Everything here was measured with `scripts/renpy/` against Ren'Py 8.6.2 and an original fixture novel. Numbers come from `scripts/renpy/probe-runtime.mjs` (Playwright, scripts only, not Vitest). Test browsers: Chromium 159 (headless shell) and WebKit 27.2 (Playwright build) on a desktop Mac. iPhone Safari and Home Screen mode are **untested**.
+Status: Phase 1 built (the Ren'Py player tool, `src/tools/renpy-player/`) and verified in Chromium and WebKit; recon sections 1 to 5 below come from the first probes, and the Phase 1 verification results follow them. Everything here was measured with `scripts/renpy/` against Ren'Py 8.6.2 and an original fixture novel. Numbers come from `scripts/renpy/probe-runtime.mjs` (Playwright, scripts only, not Vitest). Test browsers: Chromium 159 (headless shell) and WebKit 27.2 (Playwright build) on a desktop Mac. iPhone Safari and Home Screen mode are **untested**.
 
 **Decision gate: passed.** A `Blob` URL built from a file picked in the page feeds the runtime's `gameZipURL` in Chromium and WebKit on the first attempt, no server request for `game.zip`, no isolation headers needed.
 
@@ -59,7 +59,7 @@ Notes: the app sets no CSP, so `fetch` of a `blob:` URL needed no policy change.
 
 ## 3. Saves: when `FS.syncfs` runs, and one save area per game
 
-**Mount.** `renpy-pre.js` (`initFs`, in `Module.preRun`) does `FS.mkdir('/home/web_user/.renpy')`, `FS.mount(IDBFS, {}, '/home/web_user/.renpy')`, then `FS.syncfs(true, ...)` (populate memory from IndexedDB) before the game starts. The IndexedDB database name is the mount point, so **every game on the origin shares one database, `/home/web_user/.renpy`**. Ren'Py writes to `~/.renpy/<config.save_directory>/` (fixture: `hello-novel-fixture/`); separation between games exists only if each game picked a unique `save_directory`, which the game author controls, not us. `IDBFS` is created without `autoPersist`, so file writes stay in memory until a sync.
+**Mount.** `renpy-pre.js` (`initFs`, in `Module.preRun`) does `FS.mkdir('/home/web_user/.renpy')`, `FS.mount(IDBFS, {}, '/home/web_user/.renpy')`, then `FS.syncfs(true, ...)` (populate memory from IndexedDB) before the game starts. The IndexedDB database name is the mount point, so **by default every game on the origin shares one database, `/home/web_user/.renpy`**. Ren'Py writes to `~/.renpy/<config.save_directory>/` (fixture: `hello-novel-fixture/`); separation between games exists only if each game picked a unique `save_directory`, which the game author controls, not us. `IDBFS` is created without `autoPersist`, so file writes stay in memory until a sync.
 
 **When the runtime calls `FS.syncfs(false)` (memory to IndexedDB), asynchronously, errors only logged:**
 
@@ -78,13 +78,15 @@ window.Module = {
   preRun: [
     function () {
       const getDB = IDBFS.getDB.bind(IDBFS);
-      IDBFS.getDB = (name, cb) => getDB('game-' + GAME_ID + ':' + name, cb);
+      IDBFS.getDB = (name, cb) => getDB(PREFIX + GAME_ID + ':' + name, cb);
     },
   ],
 };
 ```
 
-No change to the Ren'Py runtime files. Result: game `A` writes `game-A:/home/web_user/.renpy`, game `B` starts with an empty save directory (`persistent`, `sync` only), reloading `A` finds its slot save again, and loading slot 1 restored the exact line shown when it was saved. Deleting a game's saves is `indexedDB.deleteDatabase('game-A:/home/web_user/.renpy')`; the database list afterwards held no `game-A` entry. The shared `/home/web_user/.renpy` database is never touched. Caveat: it is separation by convention, not isolation: all games run as same-origin JavaScript and can open any database (see Isolation).
+`PREFIX` is any app-chosen string. The probe used `game-`; **the app ships `renpy-player-game-`** (`host.ts`, `store.ts`), so a game's database is `renpy-player-game-<id>:/home/web_user/.renpy` and the Settings pane lists and clears databases with that prefix.
+
+No change to the Ren'Py runtime files. Result (probe naming): game `A` writes `game-A:/home/web_user/.renpy`, game `B` starts with an empty save directory (`persistent`, `sync` only), reloading `A` finds its slot save again, and loading slot 1 restored the exact line shown when it was saved. Deleting a game's saves is `indexedDB.deleteDatabase('<prefix>A:/home/web_user/.renpy')` (in the app: `renpy-player-game-A:/home/web_user/.renpy`); the database list afterwards held no entry for `A`. The shared `/home/web_user/.renpy` database is never touched. Caveat: it is separation by convention, not isolation: all games run as same-origin JavaScript and can open any database (see Isolation).
 
 ## 4. Cross-origin isolation, `loadCache` / `clearCache`
 
@@ -112,13 +114,16 @@ The main menu renders in both browsers and four clicks into the game raise no pa
 
 ## Test on your iPhone
 
-The Ren'Py player tool lands in a later package (B3); these steps describe how to use it once it is merged and deployed. Nothing here has been run on an iPhone yet (iOS rows stay "untested").
+The Ren'Py Player tool is built (import design (a): a web export zip or a bare `game.zip`). Nothing below has been run on an iPhone yet (iOS rows stay "untested"). These steps need the tool deployed.
 
-1. On a Mac with the SDK: `export RENPY_SDK=/path/to/renpy-8.6.2-sdk`, then `scripts/renpy/build-the-question.sh`. The script prints the path of the single file to move: `<build dir>/question-inzip/game.zip` (about 16.4 MB, every asset inside). Use this one, not the `question-control` export: its images and music live outside `game.zip` and the player cannot fetch them.
-2. Move that `game.zip` to the phone: AirDrop it, or copy it to iCloud Drive, or to Files > On My iPhone. Rename it `the-question.zip` if you like.
-3. On the iPhone open the app (Safari, or the Home Screen icon), go to Tools > Ren'Py player. Read the warning (a game runs code that can read this app's data on this device; import only games you trust) and accept it.
+1. On a Mac with the SDK: `export RENPY_SDK=/path/to/renpy-8.6.2-sdk`, then `scripts/renpy/build-the-question.sh`. It prints both candidate files; the build folder holds `question-control/` (a web export: images and music live outside `game.zip`) and `question-inzip/` (everything inside `game.zip`).
+2. Get **either** one file onto the phone:
+   - the web export zip: zip the contents of `question-control/` (`cd question-control && zip -qrX ../question-control.zip .`), about 89 MB, or the smaller `question-inzip` zip (about 58 MB, same method); **or**
+   - `question-inzip/game.zip`, about 16.4 MB (the smallest, every asset inside).
+     Move it by AirDrop, or copy it to iCloud Drive, or Files > On My iPhone.
+3. On the iPhone open the app (Safari, or the Home Screen icon), go to Ren'Py Player and accept the warning (a game runs code that can read this app's data on this device; import only games you trust).
 4. Tap the file picker, choose the zip from Files / iCloud Drive / Recents, and wait for the import to finish.
-5. Tap the game in the list, then Play. The first launch also needs the game engine (about 38 MB, downloaded once; use Download for offline on the Settings pane if you want it available without a connection).
+5. Tap Play on the game in the list. The first launch also needs the game engine (about 38 MB, downloaded once; use Download for offline in Settings > Offline and storage to have it without a connection).
 
 Manual checklist (note the iOS version and whether it was Safari or the Home Screen app):
 
@@ -133,14 +138,113 @@ Manual checklist (note the iOS version and whether it was Safari or the Home Scr
 - [ ] Import a broken file (for example a renamed photo): a readable error, the app stays usable.
 - [ ] If the app was killed by iOS while the game was open, the next start shows a "closed unexpectedly" prompt and does not relaunch the game by itself.
 
-## Open risks and decisions for Phase 1
+## What was built (Phase 1) and how it differs from the recon
 
-1. **Default exports keep images and audio outside `game.zip`.** Plain `game.zip` import will fail for most real games. Options, in order of preference: (a) accept a whole web export (zip of `game.zip` plus `game/`), store the `game/` files, and redirect the runtime's `XMLHttpRequest("game/<path>")` to Blob URLs from our host page (the stand-in test passed); (b) repack the archive so the assets are inside `game.zip` and `renpyweb_remote_files.txt` is empty (needs a ZIP writer; not tested); (c) serve the files from the Workbox worker at a stable path (`/renpy-games/<id>/game/...`). B3 must also reject archives whose `renpyweb_remote_files.txt` lists files we do not have, with a clear message.
-2. **Version match.** Compare `game/script_version.txt` with the pinned runtime and warn on a mismatch (untested beyond 8.6.2).
-3. **Same-origin code execution.** Imported `game.zip` contains Python that runs inside the page; the owner accepted the risk for personal games (issue #19 asked not to release unrestricted imports; this knowingly departs from that). `nintendom1.github.io` is a single origin shared by every GitHub Pages project, and Pages cannot send security headers, so a game can read this app's storage and other projects' storage on that origin. Real isolation needs a separate origin (own subdomain or domain, sandboxed iframe with a distinct origin) plus `Content-Security-Policy`/`Cross-Origin-*` headers.
-4. **Save separation is by convention** (section 3); the per-game IndexedDB name is ours, but nothing stops a game from opening another database.
-5. **iOS Safari / Home Screen** behaviour, memory ceilings and storage eviction are untested; iOS rows of the test matrix read "untested".
+- **Import design (a) is implemented.** The tool takes a Ren'Py web export zip (the whole export: `game.zip`, `game/` remote files, runtime files) or a bare `game.zip`. Archive limits: 50000 entries, 2 GiB unpacked, compression ratio 1000, no encrypted or duplicate entries, no traversal paths. For a web export, files listed in `game/renpyweb_remote_files.txt` are stored and the host page redirects the runtime's `XMLHttpRequest("game/<path>")` to Blob URLs (the stand-in test from section 1, now shipped). A bare `game.zip` that lists remote files it does not contain is rejected with a message.
+- **The runtime is not in the precache.** `renpy.wasm`, `renpy.data`, `renpy.js`, `renpy-pre.js` (38299003 bytes) are fetched by `npm run renpy:fetch` (pinned size and SHA-256), copied to `dist/renpy/8.6.2/`, and cached on first use by a CacheFirst rule (`renpy-runtime-8.6.2`) or by Download for offline in Settings. The tool's engine check says "not downloaded yet" when offline without the cache.
+- **Saves:** one IndexedDB database per game, `renpy-player-game-<id>:/home/web_user/.renpy` (section 3). The host page also calls `FS.syncfs(false)` on `visibilitychange` (hidden), `pagehide`, and before the Close button leaves (waits up to 1.5 s for the sync).
+- **Crash handling:** a marker in `localStorage` is written while a session is live and cleared on a clean exit. A marker found at start shows a prompt ("closed unexpectedly", Retry / Don't launch / Delete game) and **never launches anything by itself**. Two unclean endings in a row add "probably too large for this device".
 
-## Go / no-go for Phase 1
+## Phase 1 verification results
 
-**Go.** Blob feeding works in two engines, no isolation headers are required, the web zip is a sufficient runtime download, saves can be separated per game with a four-line preRun, and the service-worker messages are inert. Revise the import design for point 1 above before B3 starts (single `game.zip` is not enough for default exports), and keep the iOS items marked "untested" until checked on a device.
+`npx tsx scripts/renpy/inspect-renpy.ts [chromium|webkit]` (Playwright, serves `dist/` with `vite preview`, builds in `$RENPY_BUILD_DIR`; skips with a message when the runtime or the builds are missing). Run on a desktop Mac, 2026-12-20/21. Each case runs in a fresh browser context except the long flow, which shares one.
+
+### Version and format matrix
+
+| Browser                  | Fixture, `game.zip` | Fixture, web export | The Question, `game.zip` | The Question, web export |
+| ------------------------ | ------------------- | ------------------- | ------------------------ | ------------------------ |
+| Chromium 159             | pass                | pass                | pass                     | pass                     |
+| WebKit 27.2 (Playwright) | pass                | pass                | pass                     | pass                     |
+| iOS Safari               | untested            | untested            | untested                 | untested                 |
+| iOS Home Screen          | untested            | untested            | untested                 | untested                 |
+
+"Pass" = imported, Play reached the game (presplash gone, canvas present), the first screen is drawn, a Start click plus six taps changed the picture, no "game stopped" screen, no page error. The full flow (below) ran on The Question's web export zip only.
+
+### Cases and results
+
+| Case (both browsers unless noted)                                                                                                                                                                                                                                        | Result                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Import, main menu, Start, dialogue, take the first choice, save in slot 1                                                                                                                                                                                                | pass                                                                |
+| Reload the page mid-game: prompt "closed unexpectedly", no game frame (no auto-launch)                                                                                                                                                                                   | pass                                                                |
+| Retry, open Load, load slot 1: picture matches the one at save time (mean difference 0.5 Chromium, 0.0 WebKit of 255; the menu differs by 44 and 46)                                                                                                                     | pass                                                                |
+| Go offline (`context.setOffline`), reload the app, launch the game again (engine cached)                                                                                                                                                                                 | pass                                                                |
+| Branding opens offline with the runtime cached                                                                                                                                                                                                                           | pass                                                                |
+| Close the game and launch it again three times in a row                                                                                                                                                                                                                  | pass (starts 2.8 to 3.6 s Chromium, 3.8 to 5.1 s WebKit; no growth) |
+| Forced abort inside the frame (`abort('drill')` in the runtime): "The game stopped" screen, Retry restarts the game                                                                                                                                                      | pass                                                                |
+| Image Cropping (another tool) opens after the game; no uncaught page errors                                                                                                                                                                                              | pass                                                                |
+| Truncated ZIP: "This file is not a ZIP archive."; a renamed photo: the same text; a desktop distribution zip (exe, sh, `renpy/`, `lib/`): "This is a desktop distribution. Importing those is not supported yet."; list stays empty and a normal import works afterwards | pass                                                                |
+| Reload at the moment the import progress first appears: list empty, no half-imported game                                                                                                                                                                                | pass                                                                |
+| Requests logged across all cases (Chromium 420 to 425, WebKit 247): none outside `localhost`                                                                                                                                                                             | pass                                                                |
+
+Mutation check of the origin assertion: one added `fetch('https://example.com/leak')` made the script exit 1 and print the URL.
+
+Caveats, plainly:
+
+- The "import interrupted" notice after the mid-import reload shows in Chromium. **In Playwright's WebKit it did not**: the marker written a few milliseconds earlier did not survive the reload (a `localStorage` write that was not flushed). The list was still empty, so the half-import itself is absent in both. The same marker did survive in the mid-game reload case, where it had been written seconds earlier. Real iOS behaviour is untested.
+- The forced abort calls the runtime's own `abort()`, not a real out-of-memory kill or wasm trap.
+- Import times below are only up to "Play button visible"; importing a 89 MB zip took about 0.1 to 0.35 s in these runs, fast because the zip is parsed and stored, not unpacked.
+- The first full-run on this branch found a real bug: with a stale close timer from the previous session, launching again within about 1.5 s of closing sent the new game straight back to the list ("launch 2 of 3 did not start"). It was already fixed in the working tree (`Player.tsx`, `close()` clears its timer and is single-use) and the drill passes with that fix.
+
+### Sizes
+
+| File                                                                             | Bytes    |
+| -------------------------------------------------------------------------------- | -------- |
+| Fixture `inzip/game.zip` (bare, all assets inside)                               | 5966572  |
+| Fixture `control/game.zip` (default rules)                                       | 5922469  |
+| Fixture web export zip (`control/` zipped)                                       | 48142361 |
+| The Question `question-inzip/game.zip` (bare)                                    | 16373538 |
+| The Question `question-control/game.zip` (default rules)                         | 11930048 |
+| The Question web export zip (`question-control/` zipped)                         | 88954442 |
+| The Question `question-inzip/` zipped (web export, all assets inside `game.zip`) | 58500142 |
+| Pinned runtime, four files (cached once, not per game)                           | 38299003 |
+
+A web export zip carries its own copy of the runtime (about 38 MB plus `index.html.symbols`, 2 MB); the tool stores the game and remote files and ignores the runtime files. A bare `game.zip` is the smallest thing to move to a phone.
+
+### Timings (desktop, localhost, headless)
+
+| Measure                                           | Chromium 159                                                          | WebKit 27.2    |
+| ------------------------------------------------- | --------------------------------------------------------------------- | -------------- |
+| Import until Play is listed (4 archives)          | 0.09 to 0.35 s                                                        | 0.09 to 0.23 s |
+| Play click to presplash gone (4 archives, 3 runs) | 3.5 to 6.0 s; 6.8 to 11.7 s in one run with other load on the machine | 3.9 to 5.7 s   |
+| Relaunch after close (three in a row)             | 2.8 to 3.6 s                                                          | 3.8 to 5.1 s   |
+
+Whole-script wall time was about 3 to 4 minutes per browser. No iPhone timing exists.
+
+### Known failures and what can still lose data
+
+- No failures remain in the cases above. Nothing was run on iOS, so iOS memory kills, storage eviction, audio unlock and the silent switch are unknown.
+- **The sync window remains.** A save reaches IndexedDB only when `FS.syncfs(false)` finishes (tens of ms in these runs, section 3). A tab kill or crash inside that window loses that save and any `persistent` change since the previous sync; the host's extra syncs on hide and on Close narrow it but cannot close it against an iOS memory kill.
+- A crashed game's autosave and quick save may be missing; saves from earlier syncs load (verified by the reload case, which reloads mid-game after a completed save).
+- Saves are separated by database name, not isolated (see below).
+
+## Licensing
+
+- Ren'Py is MIT-licensed. The web runtime also bundles libraries under other licences, including **LGPL-2.1** (for example FFmpeg), zlib (SDL2), the FreeType licence and others (full list: https://www.renpy.org/doc/html/license.html).
+- The app ships the notices: `vendor/renpy-web/LICENSE.txt` (generated by `fetch-runtime.mjs` from `licenseText` in `runtime.lock.json`: MIT text, the LGPL note, and a link to the matching source, `https://www.renpy.org/dl/8.6.2/renpy-8.6.2-source.tar.bz2`) is copied next to the runtime, and the app's third-party notices list the runtime.
+- The LGPL libraries are compiled into `renpy.wasm`. The runtime files are kept as **separate, replaceable files** (`dist/renpy/8.6.2/*`, loaded at run time, never merged into the app bundle), so a user can swap in a rebuilt `renpy.wasm`/`renpy.data` built from the linked source. They are not committed; the pinned hash makes them reproducible.
+- This is engineering notes, not legal advice; check the notice wording before wide release.
+
+## Isolation limits
+
+- `nintendom1.github.io` is **one origin shared by every GitHub Pages project**. An imported game's Python runs inside our page's origin (a same-origin `srcdoc` iframe), so it can read this app's storage and the storage of any other Pages project on the origin (IndexedDB, `localStorage`, caches). The per-game save database is a naming convention, not a boundary.
+- GitHub Pages **cannot send security headers**, so there is no CSP, COOP/COEP or `frame-ancestors` to add.
+- **Allowing imports behind a warning is a knowing departure** from issue #19's "do not release unrestricted imports": the owner accepted it for personal games; the tool shows the warning before the first import and says to import only trusted games.
+- What a separate origin would need: its own origin (own subdomain or domain, not a path on `nintendom1.github.io`), the game in an iframe with `sandbox` and no `allow-same-origin` to the app, a `Content-Security-Policy` (for example `default-src 'self' blob:`, `connect-src 'self' blob:`, no inline scripts beyond what the host needs), and, if threads are ever wanted, COOP/COEP headers. Phase 1 proved none of it.
+
+## What is left for #19
+
+- Phase 2: desktop distribution ZIPs (currently rejected with a readable message); needs a Ren'Py-version-matched web build step on the user's side or an in-browser repack, plus a decision on the `renpy/` package coming from the SDK.
+- Manual iPhone Safari and Home Screen tests (checklist above); until then the iOS matrix rows are "untested".
+- Proven isolation (a separate origin with the headers above), a version-mismatch policy beyond showing the version (only 8.6.2 was run), and larger-game memory behaviour on a real phone.
+
+## Go / no-go
+
+**Go for keeping Phase 1** (personal use, behind the warning): the four archive shapes import and play in two engines, saves survive a reload, the app recovers from aborts and mid-game reloads without relaunching a crashed game, error cases are readable, existing tools still work offline, and no request left the origin in any case. **No-go for wider release** until the iPhone checklist has been run and the isolation story changes: do not treat a game as untrusted-safe on this origin.
+
+Phase 2 would need: the iPhone results (especially memory on a game larger than The Question and storage eviction), a separate origin with a sandboxed iframe and CSP before any untrusted import, a policy for version mismatch (refuse or warn on `script_version.txt` other than 8.6.2), and a desktop-ZIP path (repack with the engine's `renpy/` package) only if it is wanted.
+
+## Open risks (carried over from the recon)
+
+1. **Same-origin code execution** and shared-origin storage (see Isolation limits).
+2. **Version match** beyond 8.6.2 is untested.
+3. **iOS Safari / Home Screen** memory ceilings, eviction and audio behaviour are untested.
