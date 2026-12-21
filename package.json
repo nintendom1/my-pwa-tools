@@ -18,6 +18,7 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "inspect": "tsx scripts/inspect.ts",
+    "renpy:fetch": "node scripts/renpy/fetch-runtime.mjs",
     "prepare": "lefthook install"
   },
   "dependencies": {
