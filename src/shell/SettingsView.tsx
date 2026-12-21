@@ -15,7 +15,7 @@ export function SettingsView() {
         />
       </label>
       <p class="setting-note">
-        Turns off decorative animation. Swiping the menu still follows your finger.
+        Turns off decorative animation. The menu still slides smoothly.
         {systemReducedMotion.value &&
           ' Your device already asks for reduced motion, so it is on either way.'}
       </p>

@@ -74,7 +74,7 @@ export function createMenuMotion(opts: {
     opts.paint({
       expanded,
       width: expanded ? width : CLOSED_PX,
-      height: !expanded ? CLOSED_PX : reduced ? fullHeight() : height,
+      height: expanded ? height : CLOSED_PX,
       fullWidth: maxWidth(),
       elapsed: !reduced && expanded && since < cascadeMs(opts.rows(), m) ? since : null,
     });
@@ -128,7 +128,11 @@ export function createMenuMotion(opts: {
     }
     // Closed only once both directions have come to rest.
     if (!drag && !wantOpen && !moving && !resizing) finishClose();
-    const entering = expanded && entrance !== null && now - entrance < cascadeMs(opts.rows(), m);
+    const entering =
+      !opts.reduced() &&
+      expanded &&
+      entrance !== null &&
+      now - entrance < cascadeMs(opts.rows(), m);
     paint();
     if (!moving && !entering && !resizing) stop();
   };
@@ -140,7 +144,7 @@ export function createMenuMotion(opts: {
     }
   };
 
-  /** Jump to where the motion would end up. Used whenever motion is reduced. */
+  /** Jump to where the motion would end up. Only for changes with no gesture to animate. */
   const snap = () => {
     stop();
     velocity = 0;
@@ -166,7 +170,6 @@ export function createMenuMotion(opts: {
     wantOpen = open;
     if (open) begin();
     if (changed) opts.onOpenChange(open);
-    if (opts.reduced()) return snap();
     paint();
     if (expanded) run();
   };
@@ -184,12 +187,12 @@ export function createMenuMotion(opts: {
       drag = { startWidth: width, wasOpen: wantOpen };
       velocity = 0;
       begin();
-      if (!opts.reduced()) run();
+      run();
     },
     dragMove(dx) {
       if (!drag) return;
       width = Math.min(maxWidth(), Math.max(CLOSED_PX, drag.startWidth + dx));
-      paint();
+      run(); // the frame clock paints it, at most once per frame
     },
     dragEnd(v) {
       if (!drag) return;

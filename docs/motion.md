@@ -33,7 +33,7 @@ Animations are functions of time driven by `clock.ts`, which only requests frame
 
 ## Reduced motion
 
-On if **Settings → Reduced motion** is on or the system asks for it, and both apply live. Wash, blips, echo, spinner rotation, spring and blur transitions are removed. Dragging the menu still follows the finger. A Branding preview can force it on, never off.
+On if **Settings → Reduced motion** is on or the system asks for it, and both apply live. Wash, blips, echo, the row cascade, spinner rotation and blur transitions are removed. The menu pane still slides: drag, release and tap use the same springs as normal motion, painted once per frame, because reduced motion removes decoration, not movement. Only a resize, a token change or toggling the setting jumps straight to the end. A Branding preview can force it on, never off.
 
 ## Behaviour notes
 
