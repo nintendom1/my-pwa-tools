@@ -355,3 +355,122 @@
   font-size: 14px;
   color: var(--muted);
 }
+
+.offline-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--warn);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+button.setting-row {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.offline-pane {
+  padding-bottom: calc(24px + var(--safe-b));
+}
+.pane-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px 0 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+.info-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.info-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 48px;
+  padding: 8px 14px;
+}
+.info-row + .info-row {
+  border-top: 1px solid var(--border);
+}
+.info-value {
+  color: var(--muted);
+  text-align: right;
+}
+.info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.pane-button {
+  min-height: 44px;
+  margin-top: 8px;
+}
+.info-actions .pane-button {
+  margin-top: 0;
+}
+.pane-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pane-button.danger {
+  border-color: #c0392b;
+  background: #c0392b;
+  color: #fff;
+}
+
+.size-bar {
+  display: flex;
+  height: 16px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.size-bar > span {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.size-bar-empty {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--surface),
+    var(--surface) 6px,
+    var(--border) 6px,
+    var(--border) 12px
+  );
+}
+.size-legend {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.size-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.size-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.size-name {
+  flex: 1;
+}

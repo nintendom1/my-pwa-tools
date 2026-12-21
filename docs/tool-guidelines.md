@@ -16,3 +16,14 @@ A tool must:
 To add a tool: create `src/tools/<id>/index.tsx` (default-export a component) and add an entry to the registry.
 
 The shell header already shows the tool's name, so don't add a page title of your own. If a tool must finish setting up before it is shown, also export `prepare(signal)`; the loading screen stays up until it resolves.
+
+## Declaring offline needs and stored data
+
+Add an optional `offline` field to the tool's registry entry so the Settings > "Offline and storage" pane can show it:
+
+- `extras`: pieces fetched on first use and not in the precache (`id`, `label`, `cacheName`, `urls()`, optional `approxBytes`). The pane offers "Download now" until each is cached; a tool is only "ready offline" once all are.
+- `storage`: everything the tool keeps, as `idbKeyPrefixes`, `cacheNames`, `opfsDirs` and `localStorageKeys`. "Clear" deletes exactly these and nothing else, so declare all of it and keep keys under a tool-specific prefix.
+
+If the tool holds state in memory, export `resetState()` from its module: it runs after Clear so autosave does not write the old data back.
+
+Check offline behaviour on a production preview, not `npm run dev` (dev has no service worker): `npm run build && npm run preview`, open it once while online, then go offline and reload.

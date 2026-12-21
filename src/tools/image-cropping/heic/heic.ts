@@ -1,6 +1,8 @@
 // HEIC/HEIF input. Safari decodes HEIC natively, so this is only a fallback for browsers that
 // can't (Chrome, Firefox, Edge): a WebAssembly decoder (libheif) loaded on demand in a worker.
 
+import workerUrl from './heic.worker?worker&url';
+
 const BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'];
 
 /** True when the file header is an ISO-BMFF `ftyp` box with a HEIC/HEIF brand. */
@@ -10,12 +12,17 @@ export async function looksLikeHeic(file: Blob): Promise<boolean> {
   return head.length >= 12 && text(4, 8) === 'ftyp' && BRANDS.includes(text(8, 12));
 }
 
+/** Absolute URL of the built decoder worker, for "Download now" in the offline pane. */
+export async function heicWorkerUrls(): Promise<string[]> {
+  return [new URL(workerUrl, location.href).href];
+}
+
 let worker: Worker | null = null;
 let idleTimer: number | undefined;
 let nextId = 0;
 
 function getWorker(): Worker {
-  worker ??= new Worker(new URL('./heic.worker.ts', import.meta.url), { type: 'module' });
+  worker ??= new Worker(workerUrl, { type: 'module' });
   return worker;
 }
 
