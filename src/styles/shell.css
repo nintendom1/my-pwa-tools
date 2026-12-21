@@ -355,3 +355,68 @@
   font-size: 14px;
   color: var(--muted);
 }
+
+button.setting-row {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.offline-pane {
+  padding-bottom: calc(24px + var(--safe-b));
+}
+.pane-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px 0 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+.info-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.info-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 48px;
+  padding: 8px 14px;
+}
+.info-row + .info-row {
+  border-top: 1px solid var(--border);
+}
+.info-value {
+  color: var(--muted);
+  text-align: right;
+}
+.info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.pane-button {
+  min-height: 44px;
+  margin-top: 8px;
+}
+.info-actions .pane-button {
+  margin-top: 0;
+}
+.pane-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pane-button.danger {
+  border-color: #c0392b;
+  background: #c0392b;
+  color: #fff;
+}

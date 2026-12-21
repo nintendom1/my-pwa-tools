@@ -37,6 +37,11 @@ interface Saved {
 /** Blobs already written, so panning/zooming only rewrites the small metadata record. */
 const persistedBlobs = new Set<string>();
 
+/** Forget what was written, after the tool's stored data was cleared from outside. */
+export function forgetPersisted(): void {
+  persistedBlobs.clear();
+}
+
 export async function restore(): Promise<void> {
   try {
     const s = await get<Saved>(META);

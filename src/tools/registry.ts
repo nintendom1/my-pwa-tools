@@ -32,9 +32,8 @@ export const tools: ToolDef[] = [
           id: 'heic-decoder',
           label: 'HEIC decoder',
           cacheName: 'heic-decoder',
-          // TODO(A1): the built worker chunk is `assets/heic.worker-<hash>.js`; a plain
-          // `new URL(...)` here gets inlined as a data: URL by Vite, so it cannot be used.
-          urls: () => Promise.resolve([]),
+          // The built worker chunk's name has a hash, so ask the HEIC module for it.
+          urls: () => import('./image-cropping/heic/heic').then((m) => m.heicWorkerUrls()),
         },
       ],
       storage: { idbKeyPrefixes: ['image-cropping/'] },

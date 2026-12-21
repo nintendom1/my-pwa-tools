@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import './styles/global.css';
 import { App } from './shell/App';
-import { registerSW } from 'virtual:pwa-register';
+import { startServiceWorker } from './shell/sw';
 
-registerSW({ immediate: true });
+startServiceWorker();
 render(<App />, document.getElementById('app') as HTMLElement);
