@@ -25,3 +25,5 @@ Add an optional `offline` field to the tool's registry entry so the Settings > "
 - `storage`: everything the tool keeps, as `idbKeyPrefixes`, `cacheNames`, `opfsDirs` and `localStorageKeys`. "Clear" deletes exactly these and nothing else, so declare all of it and keep keys under a tool-specific prefix.
 
 If the tool holds state in memory, export `resetState()` from its module: it runs after Clear so autosave does not write the old data back.
+
+Check offline behaviour on a production preview, not `npm run dev` (dev has no service worker): `npm run build && npm run preview`, open it once while online, then go offline and reload.

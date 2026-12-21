@@ -127,10 +127,21 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Why no service worker is active, from the signals we already have. */
+function offlineOffReason(): string {
+  if (import.meta.env.DEV) {
+    return 'Offline does not work under npm run dev (no service worker). To test it: npm run build && npm run preview, open the preview once while online, then go offline.';
+  }
+  if (!swSupported) {
+    return 'This browser or address does not allow service workers (needs https or localhost).';
+  }
+  return 'The app is still being saved for offline use. Reload once when it says Active.';
+}
+
 const READINESS_TEXT = {
   ready: 'Ready offline',
   'needs-download': 'Needs download',
-  unavailable: 'Unavailable',
+  unavailable: 'Not available in this session',
   unknown: 'Unknown',
 } as const;
 
@@ -213,6 +224,8 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
         : 'Active'
       : 'Not active yet';
   const est = snap?.estimate ?? null;
+  // Same signal the rows use, so the banner and "Not available" always agree.
+  const noWorker = !!snap?.reports.some((r) => r.readiness === 'unavailable');
   const reportFor = (id: string) => snap?.reports.find((r) => r.toolId === id);
 
   return (
@@ -264,6 +277,11 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
       {isSafari() && <p class="setting-note">Safari reports storage sizes approximately.</p>}
 
       <h2>Tools</h2>
+      {noWorker && (
+        <p class="offline-banner" role="note">
+          {offlineOffReason()}
+        </p>
+      )}
       <div class="info-list">
         {tools.map((t) => {
           const r = reportFor(t.id);
@@ -299,8 +317,8 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
       </div>
       <p class="setting-note">
         Every tool's code is saved with the app. A tool is ready when that is complete and its extra
-        downloads are saved too. Unavailable means offline is not active: it needs the installed
-        build, so it stays off in dev and while the app is still installing.
+        downloads are saved too. "Not available in this session" means offline is not active here,
+        so nothing is promised until the installed build is running.
       </p>
 
       <h2>Data per tool</h2>

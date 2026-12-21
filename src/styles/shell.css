@@ -356,6 +356,17 @@
   color: var(--muted);
 }
 
+.offline-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--warn);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
 button.setting-row {
   width: 100%;
   font: inherit;
