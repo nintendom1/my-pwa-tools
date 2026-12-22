@@ -3,42 +3,48 @@ import { updateGame } from '../store';
 import type { GameRecord } from '../types';
 
 /**
- * Writes lastPlayedAt on start and adds visible time to playMs on hide, on unmount and on flush.
+ * Counts time only while the game is running and the page is visible: writes lastPlayedAt when it
+ * starts running and adds the elapsed time to playMs on hide, stop, unmount and flush. The returned
  * `flush` resolves once the time is stored, so the list can refresh after it.
  */
-export function usePlayTime(game: GameRecord): () => Promise<void> {
+export function usePlayTime(game: GameRecord, running: boolean): () => Promise<void> {
   const since = useRef<number | null>(null);
   const base = useRef(game.playMs ?? 0);
-  const flush = useRef<() => Promise<void>>(async () => undefined);
+  const live = useRef(running);
+  live.current = running;
+
+  const store = (): Promise<void> => {
+    if (since.current === null) return Promise.resolve();
+    base.current += Date.now() - since.current;
+    since.current = live.current && document.visibilityState === 'visible' ? Date.now() : null;
+    return updateGame(game.id, { playMs: base.current }).then(
+      () => undefined,
+      () => undefined,
+    );
+  };
+  const storeRef = useRef(store);
+  storeRef.current = store;
 
   useEffect(() => {
-    const start = () => {
-      since.current ??= Date.now();
-    };
-    flush.current = async () => {
-      if (since.current === null) return;
-      const ms = Date.now() - since.current;
-      since.current = document.visibilityState === 'visible' ? Date.now() : null;
-      base.current += ms;
-      await updateGame(game.id, { playMs: base.current }).catch(() => undefined);
-    };
     const onVis = () => {
-      if (document.visibilityState === 'visible') start();
-      else void flush.current();
+      if (document.visibilityState === 'visible') {
+        if (live.current) since.current ??= Date.now();
+      } else void storeRef.current();
     };
-    void updateGame(game.id, { lastPlayedAt: Date.now() }).catch(() => undefined);
-    if (document.visibilityState === 'visible') start();
     document.addEventListener('visibilitychange', onVis);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
-      if (since.current !== null) {
-        const ms = Date.now() - since.current;
-        since.current = null;
-        base.current += ms;
-        void updateGame(game.id, { playMs: base.current }).catch(() => undefined);
-      }
+      live.current = false;
+      void storeRef.current();
     };
   }, [game.id]);
 
-  return () => flush.current();
+  useEffect(() => {
+    if (running) {
+      void updateGame(game.id, { lastPlayedAt: Date.now() }).catch(() => undefined);
+      if (document.visibilityState === 'visible') since.current ??= Date.now();
+    } else void storeRef.current();
+  }, [running, game.id]);
+
+  return () => storeRef.current();
 }

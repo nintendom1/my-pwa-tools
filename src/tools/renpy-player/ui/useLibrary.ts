@@ -95,7 +95,9 @@ export function useLibrary() {
   };
 
   const changeCover = async (g: GameRecord, file: File | null) => {
+    if (busy) return;
     setError(null);
+    setBusy({ fraction: 0, label: 'Updating the cover' }); // blocks Remove and Play meanwhile
     try {
       if (file) {
         const small = await resizeCover(file);
@@ -107,9 +109,11 @@ export function useLibrary() {
         await updateGame(g.id, { hasCover: false });
       }
       setCoverRev((r) => ({ ...r, [g.id]: (r[g.id] ?? 0) + 1 }));
-      await refresh();
     } catch {
       setError('The cover could not be changed.');
+    } finally {
+      await refresh().catch(() => undefined);
+      setBusy(null);
     }
   };
 

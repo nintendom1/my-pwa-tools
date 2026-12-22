@@ -48,6 +48,10 @@ describe('extractTitle', () => {
     expect(extractTitle('<title><b>Bold</b>&#60;i&#62;</title>')).not.toMatch(/[<>]/);
     expect(extractTitle(`<title>${'a'.repeat(500)}</title>`)!.length).toBeLessThanOrEqual(80);
   });
+
+  it('drops direction overrides and lone surrogates', () => {
+    expect(extractTitle('<title>ab\u202ecd&#xD800;ef</title>')).toBe('ab cd ef');
+  });
 });
 
 const g = (id: string, o: Partial<GameRecord>): GameRecord => ({

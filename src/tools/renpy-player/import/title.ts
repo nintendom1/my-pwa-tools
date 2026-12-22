@@ -14,7 +14,9 @@ function decode(s: string): string {
   return s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
     if (e[0] === '#') {
       const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(n) && n > 31 && n < 0x10ffff ? String.fromCodePoint(n) : ' ';
+      return Number.isFinite(n) && n > 31 && n < 0x10ffff && (n < 0xd800 || n > 0xdfff)
+        ? String.fromCodePoint(n)
+        : ' ';
     }
     return ENTITIES[e.toLowerCase()] ?? m;
   });
@@ -26,10 +28,11 @@ export function extractTitle(html: string): string | null {
   if (!m) return null;
   const text = decode(m[1]!.replace(/<[^>]*>/g, ''))
     // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
+    .replace(/[\u0000-\u001f\u007f<>\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX)
+    .replace(/[\ud800-\udbff]$/, '')
     .trim();
   return text || null;
 }

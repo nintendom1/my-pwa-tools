@@ -10,7 +10,8 @@ export async function resizeCover(src: Blob): Promise<Blob | null> {
     if (src.size === 0 || src.size > MAX_BYTES) return null;
     const head = new Uint8Array(await src.slice(0, 12).arrayBuffer());
     if (!sniffRaster(head)) return null;
-    const bmp = await createImageBitmap(src);
+    // The decoder scales while decoding, so a tiny file declaring a huge picture stays small.
+    const bmp = await createImageBitmap(src, { resizeWidth: MAX_WIDTH, resizeQuality: 'high' });
     try {
       const scale = Math.min(1, MAX_WIDTH / bmp.width);
       const w = Math.max(1, Math.round(bmp.width * scale));

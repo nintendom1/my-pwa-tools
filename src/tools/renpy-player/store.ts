@@ -1,7 +1,7 @@
 // Game storage: OPFS (renpy-player/<id>/) with an IndexedDB (idb-keyval) fallback. The record is
 // written last, so a payload without a record is an orphan from an interrupted import and is
 // removed on start. Ids are content hashes of game.zip.
-import { del, get, getMany, keys, set } from 'idb-keyval';
+import { del, get, getMany, keys, set, update } from 'idb-keyval';
 import type { GameRecord } from './types';
 
 export const OPFS_DIR = 'renpy-player';
@@ -84,10 +84,10 @@ export async function updateGame(
   id: string,
   patch: Partial<Omit<GameRecord, 'id'>>,
 ): Promise<GameRecord | undefined> {
-  const rec = await get<GameRecord>(REC + id);
-  if (!rec) return undefined;
-  const next = { ...rec, ...patch };
-  await set(REC + id, next);
+  let next: GameRecord | undefined;
+  // One transaction: nothing can slip in between the read and the write, and a removed game is
+  // never brought back as a record without files.
+  await update<GameRecord | undefined>(REC + id, (rec) => (next = rec && { ...rec, ...patch }));
   return next;
 }
 

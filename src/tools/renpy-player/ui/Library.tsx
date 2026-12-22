@@ -90,12 +90,15 @@ export function Library({
   useEffect(() => {
     if (!menu) return;
     const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent
-          ? e.key === 'Escape'
-          : !(e.target as Element).closest('.rp-menu-wrap')
-      )
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== 'Escape' && e.key !== 'Tab') return;
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          // Hand focus back to the button that opened the menu.
+          document.querySelector<HTMLElement>(`[data-menu-for="${menu}"]`)?.focus();
+        }
         setMenu(null);
+      } else if (!(e.target as Element).closest('.rp-menu-wrap')) setMenu(null);
     };
     document.addEventListener('keydown', close);
     document.addEventListener('pointerdown', close);
@@ -243,12 +246,27 @@ export function Library({
                       aria-haspopup="menu"
                       aria-expanded={open}
                       aria-label={`Actions for ${name}`}
+                      data-menu-for={g.id}
                       onClick={() => setMenu(open ? null : g.id)}
                     >
                       ⋯
                     </button>
                     {open && (
-                      <div class="rp-menu" role="menu">
+                      <div
+                        class="rp-menu"
+                        role="menu"
+                        ref={(el) => el?.querySelector<HTMLElement>('[role=menuitem]')?.focus()}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                          e.preventDefault();
+                          const items = [
+                            ...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]'),
+                          ];
+                          const i = items.indexOf(document.activeElement as HTMLElement);
+                          const step = e.key === 'ArrowDown' ? 1 : -1;
+                          items[(i + step + items.length) % items.length]?.focus();
+                        }}
+                      >
                         <button role="menuitem" onClick={act(() => onPlay(g))}>
                           Play
                         </button>

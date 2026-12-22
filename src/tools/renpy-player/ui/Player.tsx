@@ -29,10 +29,10 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   live.current.crashes = crashes;
   const shared = { live, setStage, setLog };
 
-  const flushTime = usePlayTime(game);
   const html = useGameSession(game, attempt, shared);
   const syncSaves = useHostMessages(game, frame, onCrashes, shared);
   const live_ = stage.kind === 'running' || stage.kind === 'preparing';
+  const flushTime = usePlayTime(game, stage.kind === 'running');
   const syncRef = useRef(syncSaves);
   syncRef.current = syncSaves;
 
