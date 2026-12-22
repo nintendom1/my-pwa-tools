@@ -43,13 +43,15 @@ export type ImportErrorCode =
   | 'not-web-export'
   | 'desktop-distribution'
   | 'unsupported-version'
+  | 'version-mismatch'
   | 'missing-remote-files'
   | 'storage-full'
   | 'unknown';
 
 /** Outcome of an import attempt. */
 export type ImportResult =
-  { ok: true; game: GameRecord } | { ok: false; code: ImportErrorCode; message: string };
+  | { ok: true; game: GameRecord }
+  | { ok: false; code: ImportErrorCode; message: string; detectedVersion?: string };
 
 /** Where a play session is. */
 export type SessionPhase = 'importing' | 'launching' | 'running';

@@ -73,11 +73,15 @@ export interface ImportPlan {
   gameZipEntry: string;
   /** Progressive files to keep: path under game/ and the outer entry that holds it. */
   remote: { path: string; entry: string }[];
+  /** Set when the game was built with another 8.x and the caller accepted that. */
+  versionWarning?: string;
 }
 export interface ImportRefusal {
   ok: false;
   code: ImportErrorCode;
   message: string;
+  /** Present for 'version-mismatch': the readable 8.x version found. */
+  detectedVersion?: string;
 }
 
 export interface PlanInput {
@@ -92,7 +96,10 @@ export interface PlanInput {
 }
 
 /** Decides whether the archive can be imported and exactly which parts are kept. */
-export function planImport(input: PlanInput): ImportPlan | ImportRefusal {
+export function planImport(
+  input: PlanInput,
+  opts: { allowVersion?: string } = {},
+): ImportPlan | ImportRefusal {
   const outer = classifyArchive(input.outerNames);
   if (outer.kind === 'desktop')
     return {
@@ -118,14 +125,26 @@ export function planImport(input: PlanInput): ImportPlan | ImportRefusal {
   }
 
   const version = input.scriptVersion === null ? null : parseScriptVersion(input.scriptVersion);
-  if (version !== PINNED_VERSION)
-    return {
-      ok: false,
-      code: 'unsupported-version',
-      message: version
-        ? `This game was built with Ren'Py ${version}; this app runs ${PINNED_VERSION}. Rebuild it with ${PINNED_VERSION}.`
-        : `The game's Ren'Py version could not be read; this app runs ${PINNED_VERSION}.`,
-    };
+  let versionWarning: string | undefined;
+  if (version !== PINNED_VERSION) {
+    if (version && /^8\./.test(version)) {
+      if (opts.allowVersion !== version)
+        return {
+          ok: false,
+          code: 'version-mismatch',
+          detectedVersion: version,
+          message: `Built with Ren'Py ${version}; this app runs ${PINNED_VERSION}. It may not work.`,
+        };
+      versionWarning = version;
+    } else
+      return {
+        ok: false,
+        code: 'unsupported-version',
+        message: version
+          ? `This game was built with Ren'Py ${version}; this app runs ${PINNED_VERSION}. Rebuild it with ${PINNED_VERSION}.`
+          : `The game's Ren'Py version could not be read; this app runs ${PINNED_VERSION}.`,
+      };
+  }
 
   const list = input.remoteList === null ? { paths: [] } : parseRemoteFiles(input.remoteList);
   if ('unsafe' in list)
@@ -143,7 +162,7 @@ export function planImport(input: PlanInput): ImportPlan | ImportRefusal {
         message:
           'This game keeps images or audio outside game.zip. Import the whole web export zip instead, or export with everything inside game.zip.',
       };
-    return { ok: true, kind: 'inzip', gameZipEntry: '', remote: [] };
+    return { ok: true, kind: 'inzip', gameZipEntry: '', remote: [], versionWarning };
   }
 
   const outerSet = new Set(input.outerNames);
@@ -160,5 +179,11 @@ export function planImport(input: PlanInput): ImportPlan | ImportRefusal {
       code: 'missing-remote-files',
       message: `The export is missing ${missing.length} game file(s), for example ${missing[0]}. Zip the whole web export folder, game/ included.`,
     };
-  return { ok: true, kind: 'web-export', gameZipEntry: `${prefix}game.zip`, remote };
+  return {
+    ok: true,
+    kind: 'web-export',
+    gameZipEntry: `${prefix}game.zip`,
+    remote,
+    versionWarning,
+  };
 }

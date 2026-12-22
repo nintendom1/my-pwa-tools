@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { confirmLeave, isGuarded, leaveRequest, setLeaveGuard } from '../../shell/leaveGuard';
 import { classifyArchive, parseRemoteFiles, planImport, PINNED_VERSION } from './import/detect';
+import { runQueue } from './import/queue';
 import { isSafePath, readEntryText, readZipEntries, ZipError } from './import/zip';
 import {
   appendLog,
@@ -158,10 +159,6 @@ describe('format detection', () => {
     expect(
       planImport({ ...base, outerNames: ['renpy/a', 'game/b', 'x.sh'], innerNames: [] }),
     ).toMatchObject({ ok: false, code: 'desktop-distribution' });
-    expect(planImport({ ...base, scriptVersion: '(7, 5, 0)' })).toMatchObject({
-      ok: false,
-      code: 'unsupported-version',
-    });
     expect(PINNED_VERSION).toBe('8.6.2');
     expect(planImport({ ...base, remoteList: 'gone.png\nimage 1,1\n' })).toMatchObject({
       ok: false,
@@ -173,6 +170,33 @@ describe('format detection', () => {
       ok: true,
       kind: 'inzip',
     });
+  });
+
+  it('handles the version matrix: same, other 8.x, 7.x and unreadable', () => {
+    expect(planImport(base)).toMatchObject({ ok: true });
+    expect(planImport(base)).not.toHaveProperty('versionWarning', '8.6.2');
+    expect(planImport({ ...base, scriptVersion: '(8, 5, 1)' })).toMatchObject({
+      ok: false,
+      code: 'version-mismatch',
+      detectedVersion: '8.5.1',
+    });
+    expect(
+      planImport({ ...base, scriptVersion: '(8, 5, 1)' }, { allowVersion: '8.4.0' }),
+    ).toMatchObject({
+      ok: false,
+      code: 'version-mismatch',
+    });
+    expect(
+      planImport({ ...base, scriptVersion: '(8, 5, 1)' }, { allowVersion: '8.5.1' }),
+    ).toMatchObject({
+      ok: true,
+      versionWarning: '8.5.1',
+    });
+    for (const scriptVersion of ['(7, 5, 0)', 'garbage', null])
+      expect(planImport({ ...base, scriptVersion }, { allowVersion: '7.5.0' })).toMatchObject({
+        ok: false,
+        code: 'unsupported-version',
+      });
   });
 
   it('refuses remote paths that leave game/', () => {
@@ -283,5 +307,26 @@ describe('removeSummary', () => {
     const kept = removeSummary('Q', { files: false, saves: null });
     expect(kept.ok).toBe(false);
     expect(kept.text).toContain('kept');
+  });
+});
+
+describe('import queue', () => {
+  it('runs in order, records each result and continues after a failure', async () => {
+    const order: string[] = [];
+    const game = { id: 'x' } as never;
+    const lines = await runQueue(['a', 'b', 'c', 'd'], {
+      nameOf: (f) => f,
+      wasThere: (r) => (r.game as { id: string }).id === 'old',
+      run: async (f) => {
+        order.push(f);
+        if (f === 'b') return { ok: false, code: 'not-a-zip', message: 'Bad zip.' };
+        if (f === 'c') throw new Error('boom');
+        if (f === 'd') return null;
+        return { ok: true, game };
+      },
+    });
+    expect(order).toEqual(['a', 'b', 'c', 'd']);
+    expect(lines.map((l) => l.status)).toEqual(['imported', 'failed', 'failed', 'skipped']);
+    expect(lines[1]!.message).toBe('Bad zip.');
   });
 });

@@ -4,7 +4,7 @@
 // RENPY_BUILD_DIR (default <tmp>/renpy-spike). Web export zips are made from the export folders with
 // `zip` when missing. Without the runtime in vendor/ or without the builds the script says so and exits 0.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateRawSync, crc32 } from 'node:zlib';
@@ -95,6 +95,18 @@ const files = {
   'question-inzip': `${BUILD}/question-inzip/game.zip`,
   'question-web': webExportZip(`${BUILD}/question-control`),
 };
+/** The fixture game.zip with its script_version.txt rewritten to Ren'Py 8.5.0 (built once). */
+function otherVersionZip(): string {
+  const dir = join(BUILD, 'other-version');
+  const out = join(dir, 'game.zip');
+  if (existsSync(out)) return out;
+  mkdirSync(join(dir, 'game'), { recursive: true });
+  copyFileSync(files['fixture-inzip'], out);
+  writeFileSync(join(dir, 'game', 'script_version.txt'), '(8, 5, 0)');
+  const r = spawnSync('zip', ['-q', 'game.zip', 'game/script_version.txt'], { cwd: dir });
+  if (r.status !== 0) throw new Error('zip failed for the other-version fixture');
+  return out;
+}
 const junk = {
   broken: (() => {
     const b = readFileSync(files['fixture-inzip']);
@@ -830,6 +842,67 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
             if (cw < 100) throw new Error(`canvas collapsed at ${w}x${h}`);
           }
           return `menu diff ${d.toFixed(1)}`;
+        } finally {
+          await c.close();
+        }
+      },
+    );
+
+    // 3a. Import polish: a game built with another 8.x asks first; several zips in one go.
+    await check(
+      b,
+      'other 8.x version: Cancel keeps it out, Try anyway imports it with a badge',
+      async () => {
+        const c = await newContext(browser);
+        try {
+          const p = await c.newPage();
+          await open(p);
+          await importFile(p, otherVersionZip());
+          const ask = p.getByRole('alertdialog', { name: "Other Ren'Py version" });
+          await ask.waitFor({ timeout: 30000 });
+          if (!/8\.5\.0/.test(await ask.innerText())) throw new Error('version not shown');
+          await ask.getByRole('button', { name: 'Cancel' }).click();
+          await p.waitForTimeout(800);
+          if ((await p.locator('.rp-game').count()) !== 0) throw new Error('cancelled but listed');
+          await importFile(p, otherVersionZip());
+          await ask.waitFor({ timeout: 30000 });
+          await ask.getByRole('button', { name: 'Try anyway' }).click();
+          await p.locator('.rp-game').first().waitFor({ timeout: 60000 });
+          if (!/8\.5\.0/.test(await p.locator('.rp-game').first().innerText()))
+            throw new Error('no version badge on the card');
+        } finally {
+          await c.close();
+        }
+      },
+    );
+
+    await check(
+      b,
+      'batch: three files in one go, the broken one reports and the rest import',
+      async () => {
+        const c = await newContext(browser);
+        try {
+          const p = await c.newPage();
+          await open(p);
+          const pay = (name: string, buffer: Buffer) => ({
+            name,
+            mimeType: 'application/zip',
+            buffer,
+          });
+          await p.setInputFiles('input[type=file]', [
+            pay('one.zip', readFileSync(files['fixture-inzip'])),
+            pay('broken.zip', junk.broken),
+            pay('two.zip', readFileSync(files['question-inzip'])),
+          ]);
+          await p.waitForFunction(() => document.querySelectorAll('.rp-game').length === 2, null, {
+            timeout: 120000,
+          });
+          const results = await p.locator('.rp-results').innerText();
+          if (/Already/.test(results) || (results.match(/Imported/g) ?? []).length !== 2)
+            throw new Error(`new files must read as Imported: ${results}`);
+          if (!/broken\.zip/.test(results))
+            throw new Error(`no result line for the broken file: ${results}`);
+          return results.replace(/\s+/g, ' ').slice(0, 120);
         } finally {
           await c.close();
         }

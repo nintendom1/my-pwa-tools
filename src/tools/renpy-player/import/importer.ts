@@ -28,6 +28,7 @@ export async function importFile(
   file: Blob,
   fileName: string,
   onProgress: (fraction: number, label: string) => void,
+  opts: { allowVersion?: string } = {},
 ): Promise<ImportResult> {
   try {
     onProgress(0.02, 'Reading the archive');
@@ -49,13 +50,22 @@ export async function importFile(
       return e ? readEntryText(gameBlob, e) : null;
     };
     const scriptVersion = await readText('game/script_version.txt');
-    const plan = planImport({
-      outerNames,
-      innerNames,
-      scriptVersion,
-      remoteList: await readText('game/renpyweb_remote_files.txt'),
-    });
-    if (!plan.ok) return fail(plan.code, plan.message);
+    const plan = planImport(
+      {
+        outerNames,
+        innerNames,
+        scriptVersion,
+        remoteList: await readText('game/renpyweb_remote_files.txt'),
+      },
+      opts,
+    );
+    if (!plan.ok)
+      return {
+        ok: false,
+        code: plan.code,
+        message: plan.message,
+        ...(plan.detectedVersion ? { detectedVersion: plan.detectedVersion } : {}),
+      };
 
     onProgress(0.15, 'Checking the game');
     const id = await hashBlob(gameBlob);
@@ -83,6 +93,7 @@ export async function importFile(
       engineVersion: version,
       kind: plan.kind,
       remoteFiles: plan.remote.map((r) => r.path),
+      ...(plan.versionWarning ? { versionWarning: plan.versionWarning } : {}),
     };
     onProgress(0.85, 'Saving on this device');
     await saveGame(record, { game: gameBlob, remote });

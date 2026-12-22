@@ -60,7 +60,8 @@ interface Props {
   prefs: ViewPrefs;
   coverRev: Record<string, number>;
   onPrefs: (p: Partial<ViewPrefs>) => void;
-  onPick: (file: File) => void;
+  onPick: (files: File[]) => void;
+  results?: { name: string; status: string; message: string }[];
   onPlay: (g: GameRecord) => void;
   onDelete: (g: GameRecord) => void;
   onRename: (g: GameRecord, title: string) => void | Promise<void>;
@@ -79,6 +80,7 @@ export function Library({
   coverRev,
   onPrefs,
   onPick,
+  results = [],
   onPlay,
   onDelete,
   onRename,
@@ -122,22 +124,52 @@ export function Library({
   }, [menu]);
 
   const sorted = sortGames(games, prefs.sort);
+  const [dragging, setDragging] = useState(false);
+  const zips = (dt: DataTransfer | null) =>
+    [...(dt?.files ?? [])].filter((f) => /\.zip$/i.test(f.name) || f.type === 'application/zip');
   return (
-    <div class="rp-lib">
+    <div
+      class={`rp-lib${dragging ? ' rp-drop' : ''}`}
+      onDragOver={(e) => {
+        if (busy || !e.dataTransfer?.types.includes('Files')) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (busy) return;
+        const fs = zips(e.dataTransfer);
+        if (fs.length) onPick(fs);
+      }}
+    >
       <div class="rp-row">
         <input
           ref={input}
-          class="rp-file"
+          class="rp-hidden"
           type="file"
+          multiple
           accept=".zip,application/zip"
           disabled={!!busy}
-          aria-label="Import a Ren'Py web export (.zip)"
+          tabIndex={-1}
+          aria-label="Import Ren'Py web export zips"
           onChange={(e) => {
-            const f = e.currentTarget.files?.[0];
+            const fs = [...(e.currentTarget.files ?? [])];
             e.currentTarget.value = '';
-            if (f) onPick(f);
+            if (fs.length) onPick(fs);
           }}
         />
+        <button
+          type="button"
+          class="rp-import"
+          disabled={!!busy}
+          onClick={() => input.current?.click()}
+        >
+          Import
+        </button>
       </div>
       <input
         ref={coverInput}
@@ -166,7 +198,8 @@ export function Library({
         }}
       />
       <p class="rp-hint">
-        Pick a Ren'Py web export zip (or its game.zip). Files stay on this device.
+        Import one or more Ren'Py web export zips (or game.zip files); on a computer you can also
+        drop them here. Files stay on this device.
       </p>
       <p class="rp-hint">Game engine: Ren'Py {PINNED_VERSION}</p>
       {est && (
@@ -184,6 +217,15 @@ export function Library({
         <p class="rp-error" role="alert">
           {error}
         </p>
+      )}
+      {results.length > 0 && (
+        <ul class="rp-results" aria-label="Import results">
+          {results.map((r, i) => (
+            <li key={i} data-status={r.status}>
+              <strong>{r.name}</strong>: {r.message}
+            </li>
+          ))}
+        </ul>
       )}
       {notice && (
         <p class="rp-hint" role="status">
@@ -267,6 +309,15 @@ export function Library({
                     )}
                     <span class="rp-sub">
                       {formatSize(g.size)} · Ren'Py {g.engineVersion}
+                      {g.versionWarning && (
+                        <span
+                          class="rp-badge"
+                          title={`Built with Ren'Py ${g.versionWarning}; this app runs ${PINNED_VERSION}. It may not work.`}
+                        >
+                          {' '}
+                          Ren'Py {g.versionWarning}: may not work
+                        </span>
+                      )}
                     </span>
                     <span class="rp-sub">{formatPlayed(g)}</span>
                     <span class="rp-sub">

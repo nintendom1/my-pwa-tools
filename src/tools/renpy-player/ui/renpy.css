@@ -440,3 +440,24 @@
   position: absolute;
   inset: -6px;
 }
+
+.rp-drop {
+  outline: 2px dashed var(--accent, currentColor);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+.rp-results {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.9em;
+}
+.rp-results [data-status='failed'] {
+  color: var(--danger, #d33);
+}
+.rp-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9em;
+}
