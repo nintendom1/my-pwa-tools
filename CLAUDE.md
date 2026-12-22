@@ -32,5 +32,5 @@ Preact + Vite + TypeScript PWA hosting small client-side tools, deployed to GitH
   ## Testing
   [how it was tested if any]
   ```
-- Tests: whole suite under a minute (currently a few seconds). Write a few high-impact tests (pure logic, regressions, user-visible behavior), not many low-value ones.
+- Tests: whole suite under 30 seconds (currently a few seconds). Write a few high-impact tests (pure logic, regressions, user-visible behavior), not many low-value ones.
 - Never commit secrets, agent session links, the owner's real name or personal email. Use the GitHub username `nintendom1`. Gitleaks and the identity hook enforce this; never edit `.gitleaks.local.toml`.
