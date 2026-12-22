@@ -8,7 +8,8 @@ import { RemoveDialog } from './ui/RemoveDialog';
 import { checkRuntime, type RuntimeStatus } from './player/host';
 import { unlockVideos } from './player/videoUnlock';
 import { Player } from './ui/Player';
-import { readAck, writeAck } from './ui/persist';
+import { copyReport } from './ui/copyReport';
+import { readAck, readLog, writeAck } from './ui/persist';
 import { requestPersist } from '../../shell/offline/probes';
 import { displayName } from './ui/sort';
 import { useLibrary } from './ui/useLibrary';
@@ -23,6 +24,11 @@ export default function RenpyPlayer() {
   const [acked, setAcked] = useState(readAck);
   const [playing, setPlaying] = useState<GameRecord | null>(null);
   const [crashes, setCrashes] = useState(0);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copyLog = async (g: GameRecord | undefined) => {
+    setCopied((await copyReport(g)) ? 'Log copied.' : 'The log could not be copied.');
+    setTimeout(() => setCopied(null), 4000);
+  };
 
   const [runtime, setRuntime] = useState<RuntimeStatus | null>(null);
   const recheck = useCallback(() => void checkRuntime().then(setRuntime), []);
@@ -103,6 +109,7 @@ export default function RenpyPlayer() {
               </button>
             )}
             <button onClick={() => setPrompt({ kind: 'none' })}>Don't launch</button>
+            {readLog() && <button onClick={() => void copyLog(gone)}>Copy log</button>}
             {gone && (
               <button
                 class="rp-danger"
@@ -116,6 +123,11 @@ export default function RenpyPlayer() {
             )}
           </div>
         </div>
+      )}
+      {copied && (
+        <p class="rp-hint" role="status">
+          {copied}
+        </p>
       )}
       {acked && showPrompt && <ExtrasPrompt extras={extras} />}
       {acked && runtime === 'missing' && (
@@ -205,6 +217,8 @@ export default function RenpyPlayer() {
           saveSizes={lib.saveSizes}
           onBackup={lib.backup}
           onRestore={lib.pickBackup}
+          logFor={readLog()?.gameId}
+          onCopyLog={(g) => void copyLog(g)}
         />
       )}
     </div>
