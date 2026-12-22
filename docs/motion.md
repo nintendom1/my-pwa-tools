@@ -42,6 +42,7 @@ On if **Settings → Reduced motion** is on or the system asks for it, and both 
 - Width and height each have their own spring, on opening and closing.
 - The header sits above the scrolling area, so it stays put without `position: sticky`.
 - On desktop with the sidebar collapsed, the menu button opens the same menu as on mobile; **Pin sidebar** inside it brings the sidebar back.
+- An optional section (`MenuSection`, used for Boards) adds a heading with a + button and more rows. Its rows take part in the wash, blips and echo like the others; long names end in an ellipsis.
 - No scrim: tapping outside the menu closes it without dimming the page.
 - The menu has no visible close button: tap outside, swipe left or press Escape. The menu button fades back in as the glass retracts.
 - The header has a trailing actions slot, but no tool can fill it yet.

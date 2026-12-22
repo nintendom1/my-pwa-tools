@@ -19,6 +19,22 @@ export function useMenuGesture(
     if (!el) return;
     let dragging = false;
 
+    // Where touch exists, the library follows only fingers, and its click filter (`filterTaps`)
+    // blocks every click it saw no tap for: all mouse clicks. There, block only the click that
+    // may follow pulling the menu.
+    const touch = 'ontouchstart' in window;
+    let pulled = false;
+    const onDown = () => (pulled = false);
+    const onClick = (e: MouseEvent) => {
+      if (!pulled || e.detail === 0) return; // 0: from the keyboard
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    if (touch) {
+      el.addEventListener('pointerdown', onDown, true);
+      el.addEventListener('click', onClick, true);
+    }
+
     const gesture = new DragGesture(
       el,
       ({
@@ -43,7 +59,7 @@ export function useMenuGesture(
         }
         if (!dragging) {
           if (last || (!motion.isOpen() && mx <= 0)) return; // nothing to pull
-          dragging = true;
+          dragging = pulled = true;
           motion.dragStart();
         }
         motion.dragMove(mx);
@@ -55,13 +71,17 @@ export function useMenuGesture(
       },
       {
         axis: 'x',
-        filterTaps: true,
+        filterTaps: !touch,
         threshold: 10,
         pointer: { touch: true },
         eventOptions: { passive: true },
       },
     );
 
-    return () => gesture.destroy();
+    return () => {
+      gesture.destroy();
+      el.removeEventListener('pointerdown', onDown, true);
+      el.removeEventListener('click', onClick, true);
+    };
   }, []);
 }
