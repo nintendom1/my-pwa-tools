@@ -1,8 +1,10 @@
 /** What the owner can do with their account. Every failure comes out as a `Problem` to show. */
+import { signal } from '@preact/signals';
 import {
   browserSupportsWebAuthn,
   startAuthentication,
   startRegistration,
+  WebAuthnAbortService,
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
@@ -62,11 +64,28 @@ async function ask<T>(call: (convex: ConvexClient) => Promise<T>): Promise<T> {
 
 // --- passkey prompts ----------------------------------------------------------
 
-async function prompt<T>(run: () => Promise<T>): Promise<T> {
+/** The passkey prompt that is open, so that the screen can explain it and close it. */
+export const prompting = signal<{ making: boolean; cancel: () => void } | null>(null);
+
+/**
+ * A password manager's extension may answer in place of the browser. Bitwarden keeps the request
+ * until its own window is answered and ignores being canceled, so `cancel` also stops waiting.
+ */
+export async function prompt<T>(making: boolean, run: () => Promise<T>): Promise<T> {
   if (!browserSupportsWebAuthn()) throw new Problem("This browser can't use passkeys.");
+  prompting.peek()?.cancel();
+  let cancel = () => {};
+  const canceled = new Promise<never>((_, reject) => {
+    cancel = () => {
+      reject(new Canceled());
+      WebAuthnAbortService.cancelCeremony();
+    };
+  });
+  const mine = (prompting.value = { making, cancel });
   try {
-    return await run();
+    return await Promise.race([run(), canceled]);
   } catch (e) {
+    if (e instanceof Canceled) throw e;
     const name = e instanceof Error ? e.name : '';
     if (name === 'NotAllowedError' || name === 'AbortError') throw new Canceled();
     if (name === 'InvalidStateError')
@@ -74,12 +93,14 @@ async function prompt<T>(run: () => Promise<T>): Promise<T> {
     if (name === 'SecurityError') throw new Problem("Passkeys don't work at this address.");
     console.error(e);
     throw new Problem("The passkey prompt didn't open. Try again.");
+  } finally {
+    if (prompting.peek() === mine) prompting.value = null;
   }
 }
 
 // The server accepts exactly these fields, and browsers add more.
 const usePasskey = (options: object) =>
-  prompt(async () => {
+  prompt(false, async () => {
     const { id, rawId, type, response } = await startAuthentication({
       optionsJSON: options as PublicKeyCredentialRequestOptionsJSON,
     });
@@ -93,7 +114,7 @@ const usePasskey = (options: object) =>
     };
   });
 const makePasskey = (options: object) =>
-  prompt(async () => {
+  prompt(true, async () => {
     const { id, rawId, type, response } = await startRegistration({
       optionsJSON: options as PublicKeyCredentialCreationOptionsJSON,
     });

@@ -3,7 +3,7 @@ import { me, outbox } from '../boards/store';
 import { addPasskey, passkeys, readName, removePasskey, rename } from './account';
 import { BACKEND, connect, session, signOut } from './client';
 import { useAnswer, useTask } from './hooks';
-import { ConfirmButton, NotSetUp, Pane, Problems, SignIn } from './parts';
+import { ConfirmButton, NotSetUp, Pane, Problems, PromptHelp, SignIn } from './parts';
 
 /** Settings > Account. */
 export default function AccountPane({ onBack }: { onBack: () => void }) {
@@ -109,8 +109,9 @@ function SignedIn() {
       <p class="setting-note">
         On a new device, sign in by scanning the code it shows with your phone. Then add a passkey
         here, so the device can sign in by itself. You are asked for a passkey you already have
-        first.
+        first. One kept in your password manager works wherever you use it.
       </p>
+      <PromptHelp />
       <Problems>{error}</Problems>
 
       <h2>This device</h2>

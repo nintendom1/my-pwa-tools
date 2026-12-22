@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { setUp, signIn } from './account';
+import { prompting, setUp, signIn } from './account';
 import './account.css';
 import { useTask } from './hooks';
 
@@ -25,6 +25,37 @@ export const Problems = ({ children }: { children: ComponentChildren }) => (
     {children}
   </p>
 );
+
+/** While a passkey prompt is open: a way out, and what to do if nothing appeared. */
+export function PromptHelp() {
+  const open = prompting.value;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!open) return;
+    const t = window.setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(t);
+  }, [open]);
+  return (
+    <>
+      <div role="status">
+        {open && slow && (
+          <p class="setting-note">
+            No passkey prompt? Your password manager may be holding it. Look for its window or open
+            it from the toolbar.{' '}
+            {!open.making &&
+              "If your passkey isn't in it, cancel, turn off its passkeys for this site, reload and try again."}
+          </p>
+        )}
+      </div>
+      {open && (
+        <button type="button" class="overlay-button pane-button" onClick={open.cancel}>
+          Cancel
+        </button>
+      )}
+    </>
+  );
+}
 
 /** Asks once more before doing something. The question goes away by itself. */
 export function ConfirmButton({
@@ -143,6 +174,7 @@ export function SignIn({ onDone }: { onDone?: () => void }) {
           </button>
         </form>
       )}
+      <PromptHelp />
       <Problems>{error}</Problems>
     </div>
   );

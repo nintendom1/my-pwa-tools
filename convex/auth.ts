@@ -8,7 +8,12 @@ const site = new URL(env.SITE_URL);
 /** Passkeys are bound to this domain and origin for good. */
 export const PASSKEYS = { rpId: site.hostname, rpName: 'My PWA Tools', origin: site.origin };
 
-const core = setupConvexAuth({ component: components.auth });
+const core = setupConvexAuth({
+  component: components.auth,
+  // The longest allowed. Every open app renews once per lifetime, so the default of a minute costs
+  // 60 times the calls. In return, a stolen token works for up to an hour after signing out.
+  accessTokenTtlSeconds: 60 * 60,
+});
 export const { signOut, refreshSession, isAuthenticated } = core;
 
 /**
