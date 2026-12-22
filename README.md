@@ -21,6 +21,8 @@ Private leak protection: copy `.gitleaks.local.toml.example` to `.gitleaks.local
 
 Optional, for Boards. In Settings > Account, choose "Set up with a code", run `npm run setup-code` and make a passkey. Settings > Agents then shows how to connect Claude, ChatGPT, Claude Code or Codex ([docs/agents.md](docs/agents.md)). A build without `VITE_CONVEX_URL` has neither, and everything else works.
 
+A password manager's browser extension can take over the passkey prompt. To keep the passkey in it, leave its passkeys on, make one with a setup code and save it when the manager asks. To use your phone or computer instead, turn its passkeys off for this site and reload.
+
 ## Licence
 
 Copyright (c) 2026 nintendom1. All rights reserved. No licence is granted to copy, modify or redistribute this code.
