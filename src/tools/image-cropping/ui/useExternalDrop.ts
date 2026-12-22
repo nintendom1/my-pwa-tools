@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks';
+import { isFor, usePane } from '../../../shell/panes';
 import { indexAtPoint } from '../layout/hit';
 import { askConfirm, intakeFiles, replacePhoto } from '../actions';
 import { dropAction } from '../layout/drop';
@@ -29,6 +30,7 @@ const skipConfirm = () => {
  * grid is full does a single file dropped on a photo replace it (after a confirmation).
  */
 export function useExternalDrop(): void {
+  const pane = usePane();
   useEffect(() => {
     let depth = 0;
     const end = () => {
@@ -37,13 +39,13 @@ export function useExternalDrop(): void {
       dropTarget.value = -1;
     };
     const enter = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!hasFiles(e) || !isFor(pane, e)) return;
       e.preventDefault();
       depth++;
       dragActive.value = true;
     };
     const over = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!hasFiles(e) || !isFor(pane, e)) return;
       e.preventDefault(); // required, or the browser navigates to the dropped file
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
       const single = (e.dataTransfer?.items.length ?? 0) === 1;
@@ -53,12 +55,12 @@ export function useExternalDrop(): void {
       if (dropTarget.value !== t) dropTarget.value = t;
     };
     const leave = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!hasFiles(e) || !isFor(pane, e)) return;
       depth = Math.max(0, depth - 1);
       if (!depth) end();
     };
     const drop = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!hasFiles(e) || !isFor(pane, e)) return;
       e.preventDefault();
       const idx = dropTarget.value;
       end();
@@ -97,7 +99,7 @@ export function useExternalDrop(): void {
       });
     };
     const paste = (e: ClipboardEvent) => {
-      if (inTextField(e.target)) return;
+      if (inTextField(e.target) || !isFor(pane, e)) return;
       const files = Array.from(e.clipboardData?.files ?? []).filter(isImageFile);
       if (!files.length) return;
       e.preventDefault();

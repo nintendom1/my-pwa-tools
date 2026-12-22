@@ -781,6 +781,15 @@
 .kb-sheet[open] {
   animation: kb-slide 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* In split view it covers its own side, under the header. */
+.split .kb-sheet {
+  z-index: 20;
+  top: calc(var(--header-h) + var(--safe-t));
+  height: auto;
+}
+.split .kb-sheet-body {
+  --safe-t: 0px;
+}
 .kb-sheet::backdrop {
   background: rgb(0 0 0 / 45%);
 }

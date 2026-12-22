@@ -10,6 +10,7 @@ A tool must:
 - be lazy-loaded through `src/tools/registry.ts` so it costs nothing until opened
 - work on touch and mouse, mobile and desktop widths, and respect safe-area insets and `prefers-reduced-motion`
 - size itself to the area it gets, never to the window: `@container pane (max-width: …)`, `cqw` and `cqh` instead of `@media`, `vw` and `dvh`, and `--safe-t/r/b/l` instead of `env(safe-area-inset-…)`. On iPhone Duo the shell's menu button sits in a strip beside the camera (`.shell.strip`, `src/shell/strip.ts`)
+- expect another tool beside it: check `isFor(usePane(), event)` in handlers on `window` or `document`, and pass `usePane()` to `setImmersive` and its `nav` as the leave guard's `owner`
 - mark areas that handle their own drags (canvases, sliders, pan/zoom) with `data-gesture="capture"` so the global swipe-to-open-menu gesture doesn't fight them
 - never rely on hover alone: anything shown on hover must also be reachable on touch (for example `@media (hover: none)`)
 - consider agent tools if it syncs: what would you ask an agent to do in it? See [agents.md](agents.md)
@@ -31,4 +32,4 @@ If the tool holds state in memory, export `resetState()` from its module: it run
 
 Check offline behaviour on a production preview, not `npm run dev` (dev has no service worker): `npm run build && npm run preview`, open it once while online, then go offline and reload.
 
-- A tool that goes full-screen sets `setImmersive` from `src/shell/immersive.ts` and clears it on unmount; the shell then hides only the tool header (the menu button, edge swipe and leave guard stay).
+- A tool that goes full-screen sets `setImmersive` from `src/shell/immersive.ts` and clears it on unmount; the shell then hides the tool header and the other side of a split (the menu button, edge swipe and leave guard stay).

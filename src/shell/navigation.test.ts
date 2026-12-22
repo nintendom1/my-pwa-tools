@@ -118,7 +118,7 @@ describe('history', () => {
     let index = 0;
     let changed = () => {};
     const routing = bindHistory(
-      t.nav,
+      () => t.nav,
       {
         hash: () => entries[index]!,
         push: (h) => {

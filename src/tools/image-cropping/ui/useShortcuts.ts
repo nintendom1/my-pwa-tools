@@ -1,13 +1,15 @@
 import { useEffect } from 'preact/hooks';
+import { isFor, usePane } from '../../../shell/panes';
 import { redo, removePhoto, undo } from '../actions';
 import { selected } from '../state';
 import { inTextField } from './dom';
 
 /** Ctrl/Cmd+Z, Ctrl+Shift+Z / Ctrl+Y, and Delete for the selected photo. */
 export function useShortcuts(): void {
+  const pane = usePane();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (inTextField(e.target)) return;
+      if (inTextField(e.target) || !isFor(pane, e)) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (mod && k === 'z') {

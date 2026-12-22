@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { session } from '../../account/client';
 import { reducedMotion } from '../../motion/reducedMotion';
+import { isFor, usePane } from '../../shell/panes';
 import { addPicture, imageUrl, isPicture, type PictureSize } from '../images';
 import type { Card, CardImage } from '../model/types';
 import { dispatch, refused } from '../store';
@@ -58,6 +59,7 @@ export function Picture({
 export function Pictures({ card }: { card: Card }) {
   const { uid: cardUid, images } = card;
   const root = useRef<HTMLDivElement>(null);
+  const pane = usePane();
   const [adding, setAdding] = useState(0);
   const [viewing, setViewing] = useState<number | null>(null);
 
@@ -94,6 +96,7 @@ export function Pictures({ card }: { card: Card }) {
     document.addEventListener(
       'paste',
       (e) => {
+        if (!isFor(pane, e)) return;
         const files = [...(e.clipboardData?.files ?? [])].filter(isPicture);
         // Text copied with a preview picture, as from a spreadsheet, is still meant as text.
         if (!files.length || e.clipboardData?.types.includes('text/plain')) return;

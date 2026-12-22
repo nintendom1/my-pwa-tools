@@ -13,10 +13,13 @@ export interface MenuItem {
 export function HoloRows({
   items,
   currentId,
+  taken,
   onPick,
 }: {
   items: MenuItem[];
   currentId: string | null;
+  /** a row that can't be picked right now */
+  taken?: string | null;
   onPick?: (id: string, content: HTMLElement) => void;
 }) {
   return (
@@ -27,6 +30,7 @@ export function HoloRows({
           type="button"
           class="tool-link holo-row"
           data-id={item.id}
+          disabled={item.id === taken}
           aria-current={item.id === currentId ? 'page' : undefined}
           onClick={(e) =>
             onPick?.(item.id, e.currentTarget.querySelector<HTMLElement>('.holo-content')!)
@@ -61,11 +65,13 @@ export interface MenuSection {
 export function MenuSectionRows({
   section,
   currentId,
+  taken,
   onPick,
   onAdd,
 }: {
   section: MenuSection;
   currentId: string | null;
+  taken?: string | null;
   onPick: (id: string, content: HTMLElement) => void;
   onAdd: (button: HTMLElement) => void;
 }) {
@@ -84,7 +90,7 @@ export function MenuSectionRows({
           +
         </button>
       </div>
-      <HoloRows items={section.items} currentId={currentId} onPick={onPick} />
+      <HoloRows items={section.items} currentId={currentId} taken={taken} onPick={onPick} />
     </div>
   );
 }

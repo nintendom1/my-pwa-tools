@@ -1,5 +1,6 @@
 import { Component } from 'preact';
 import { openCard } from '../../shell/boardRoute';
+import type { Pane } from '../../shell/panes';
 import { PRIORITIES, type Card, type Label, type Priority } from '../model/types';
 import { Picture } from './Pictures';
 import { colorOf, Icon, Name } from './parts';
@@ -45,6 +46,8 @@ interface TileProps {
   type: Label | undefined;
   category: Label | undefined;
   comments: number;
+  /** Where it opens. A tile never moves to another pane. */
+  pane: Pane;
 }
 
 /** One card on the board. Renders again only when something it shows has changed. */
@@ -60,7 +63,7 @@ export class Tile extends Component<TileProps> {
   }
 
   override render() {
-    const { card, type, category, comments } = this.props;
+    const { card, type, category, comments, pane } = this.props;
     return (
       <li class="kb-tile" data-card={card.uid}>
         <div class="kb-tile-top">
@@ -78,7 +81,7 @@ export class Tile extends Component<TileProps> {
           <time>{day.format(card.createdAt)}</time>
         </div>
         {/* Its ::after covers the tile, so the whole card opens it. */}
-        <button type="button" class="kb-tile-title" onClick={() => openCard(card.uid)}>
+        <button type="button" class="kb-tile-title" onClick={() => openCard(pane, card.uid)}>
           {card.title}
         </button>
         {card.body && <p class="kb-tile-body">{card.body}</p>}
