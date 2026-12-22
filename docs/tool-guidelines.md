@@ -9,6 +9,7 @@ A tool must:
 - process data on the device; no accounts, no uploads to servers. The one exception is syncing that the owner turns on by signing in, as Boards does: the tool must work fully without it, and nothing is sent before
 - be lazy-loaded through `src/tools/registry.ts` so it costs nothing until opened
 - work on touch and mouse, mobile and desktop widths, and respect safe-area insets and `prefers-reduced-motion`
+- size itself to the area it gets, never to the window: `@container pane (max-width: …)`, `cqw` and `cqh` instead of `@media`, `vw` and `dvh`, and `--safe-t/r/b/l` instead of `env(safe-area-inset-…)`. On iPhone Duo the shell's menu button sits in a strip beside the camera (`.shell.strip`, `src/shell/strip.ts`)
 - mark areas that handle their own drags (canvases, sliders, pan/zoom) with `data-gesture="capture"` so the global swipe-to-open-menu gesture doesn't fight them
 - never rely on hover alone: anything shown on hover must also be reachable on touch (for example `@media (hover: none)`)
 - consider agent tools if it syncs: what would you ask an agent to do in it? See [agents.md](agents.md)

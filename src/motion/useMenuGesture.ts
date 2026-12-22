@@ -1,18 +1,23 @@
 import { DragGesture } from '@use-gesture/vanilla';
 import type { RefObject } from 'preact';
 import { useEffect } from 'preact/hooks';
+import type { Side } from '../shell/strip';
 import type { MenuMotion } from './menuMotion';
 
 const EDGE_PX = 20;
+/** Nothing else is in the strip, so all of it counts as the edge. */
+const STRIP_PX = 84;
 
 /**
  * Swipe anywhere to pull the menu out. Areas marked `data-gesture="capture"` keep their own
- * drags, except within 20px of the left edge, which always opens the menu.
+ * drags, except within 20px of the menu's edge, which always opens the menu. That is the left edge,
+ * unless `strip` says that the menu button is in a strip on the right.
  */
 export function useMenuGesture(
   root: RefObject<HTMLElement | null>,
   getMotion: () => MenuMotion | null,
   enabled: () => boolean,
+  strip: () => Side | null = () => null,
 ): void {
   useEffect(() => {
     const el = root.current;
@@ -40,19 +45,25 @@ export function useMenuGesture(
       ({
         first,
         last,
-        movement: [mx = 0],
+        movement: [moved = 0],
         velocity: [vx = 0],
-        direction: [dx = 0],
+        direction: [direction = 0],
         event,
         cancel,
         xy,
       }) => {
         const motion = getMotion();
         if (!motion || !enabled()) return cancel();
+        const side = strip();
+        const inward = side === 'right' ? -1 : 1;
+        const mx = moved * inward;
         if (first) {
           dragging = false;
           const target = event.target as HTMLElement | null;
-          const fromEdge = xy[0] - mx - el.getBoundingClientRect().left <= EDGE_PX;
+          const box = el.getBoundingClientRect();
+          const from = xy[0] - moved;
+          const depth = side === 'right' ? box.right - from : from - box.left;
+          const fromEdge = depth <= (side ? STRIP_PX : EDGE_PX);
           const captured = target?.closest('[data-gesture="capture"]');
           // Only captures inside this shell count: a preview shell may itself sit in one.
           if (!fromEdge && captured && el.contains(captured)) return cancel();
@@ -66,7 +77,7 @@ export function useMenuGesture(
         if (last) {
           dragging = false;
           if (/cancel|lostpointercapture/.test(event.type)) motion.dragCancel();
-          else motion.dragEnd(vx * dx);
+          else motion.dragEnd(vx * direction * inward);
         }
       },
       {

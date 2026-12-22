@@ -1,6 +1,6 @@
 import { useComputed } from '@preact/signals';
 import type { RefObject } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { session } from '../../account/client';
 import { reducedMotion } from '../../motion/reducedMotion';
 import { boardCard, openCard } from '../../shell/boardRoute';
@@ -28,13 +28,15 @@ import { moveCard } from './place';
 import { Tile } from './Tile';
 
 const UNNAMED = 'New board'; // what createBoard() calls it
+/** How each board was left, so that coming back to it from another tool finds it the same. */
+const left = new Map<string, { filter: CardFilter; x: number; lists: number[] }>();
 /** New boards whose name was already offered for editing, so it happens once. */
 const offered = new Set<string>();
 
 export default function BoardView({ boardUid }: { boardUid: string }) {
   const board = boardOf(boardUid);
   const cards = cardsOf(boardUid);
-  const [filter, setFilter] = useState<CardFilter>({});
+  const [filter, setFilter] = useState<CardFilter>(() => left.get(boardUid)?.filter ?? {});
   const [filtering, setFiltering] = useState(false);
   const [settings, setSettings] = useState(false);
   const [naming, setNaming] = useState(() => board?.name === UNNAMED && !offered.has(boardUid));
@@ -45,6 +47,25 @@ export default function BoardView({ boardUid }: { boardUid: string }) {
     if (naming) offered.add(boardUid);
     void sweep();
   }, []);
+
+  const latestFilter = useRef(filter);
+  latestFilter.current = filter;
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const lists = () => [...el.querySelectorAll('[data-list]')];
+    const was = left.get(boardUid);
+    if (was) {
+      el.scrollLeft = was.x;
+      lists().forEach((list, i) => (list.scrollTop = was.lists[i] ?? 0));
+    }
+    return () =>
+      void left.set(boardUid, {
+        filter: latestFilter.current,
+        x: el.scrollLeft,
+        lists: lists().map((list) => list.scrollTop),
+      });
+  }, [boardUid, !board]);
 
   useEffect(() => {
     if (!area.current || filter.archived) return;

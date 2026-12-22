@@ -766,7 +766,7 @@
 .kb-sheet {
   position: fixed;
   inset: 0 0 0 auto;
-  width: min(520px, 100vw);
+  width: min(520px, 100%);
   max-width: none;
   height: 100%;
   max-height: none;
@@ -1057,7 +1057,7 @@
 }
 
 /* Phone: one column at a time, with the edge of the next one showing. */
-@media (max-width: 699px) {
+@container pane (max-width: 699px) {
   .kb-tool-text {
     position: absolute;
     width: 1px;

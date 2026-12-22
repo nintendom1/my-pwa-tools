@@ -3,19 +3,26 @@
  * real tool registry; the Branding playground renders it with simulated tools.
  */
 import type { ComponentType } from 'preact';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BlurThrough } from '../motion/BlurThrough';
 import type { Clock } from '../motion/clock';
 import { emitEcho } from '../motion/echo';
 import { GlassMenu, paintGlass } from '../motion/GlassMenu';
 import { HoloRows, MenuSectionRows, type MenuItem, type MenuSection } from '../motion/HoloRows';
 import { LoadingPanel } from '../motion/LoadingPanel';
-import { createMenuMotion, type MenuMotion } from '../motion/menuMotion';
+import { CLOSED_PX } from '../motion/menuGeometry';
+import { createMenuMotion, type MenuFrame, type MenuMotion } from '../motion/menuMotion';
 import type { MotionTokens } from '../motion/tokens';
 import { useMenuGesture } from '../motion/useMenuGesture';
 import { immersive } from './immersive';
 import { isPending, type Navigator } from './navigation';
+import type { Side } from './strip';
 import { ToolHeader } from './ToolHeader';
+
+/** The strip minus the gap that centers the menu button in it. The menu's rows stay clear of it. */
+const STRIP_PAD_PX = 64;
+/** Space above and below a menu that opens from the strip. */
+const STRIP_MENU_MARGIN_PX = 10;
 
 export function MotionShell({
   appName,
@@ -25,12 +32,13 @@ export function MotionShell({
   nav,
   onSelect,
   onCancel,
-  tokens,
+  tokens: baseTokens,
   clock,
   reduced,
   canPin,
   pinned,
   onPinChange,
+  strip = null,
   preview = false,
 }: {
   appName: string;
@@ -48,9 +56,18 @@ export function MotionShell({
   canPin: boolean;
   pinned: boolean;
   onPinChange: (pinned: boolean) => void;
+  /** which side has a strip for the menu button; the header then gives up its space */
+  strip?: Side | null;
   /** embedded demo: no page-level heading, keys or focus stealing */
   preview?: boolean;
 }) {
+  const tokens = useMemo((): MotionTokens => {
+    if (!strip) return baseTokens;
+    const { menu } = baseTokens;
+    const pad = strip === 'right' ? 'paddingRightPx' : 'paddingLeftPx';
+    const wider = { ...menu, maxWidthPx: menu.maxWidthPx + STRIP_PAD_PX };
+    return { ...baseTokens, menu: { ...wider, [pad]: menu[pad] + STRIP_PAD_PX } };
+  }, [baseTokens, strip]);
   const state = nav.state.value;
   const { status, current } = state;
   const pending = isPending(status);
@@ -69,8 +86,24 @@ export function MotionShell({
   const menuId = useId();
 
   // The motion controller outlives renders, so it reads the latest props through this.
-  const live = useRef({ tokens, reduced, canPin });
-  live.current = { tokens, reduced, canPin };
+  const live = useRef({ tokens, reduced, canPin, strip });
+  live.current = { tokens, reduced, canPin, strip };
+
+  const menuHeight = () => {
+    const height = root.current?.clientHeight ?? 0;
+    return live.current.strip
+      ? height - 2 * STRIP_MENU_MARGIN_PX
+      : height - (glass.current?.offsetTop ?? 0) - 10;
+  };
+  const paint = (frame: MenuFrame) => {
+    const el = glass.current;
+    if (!el) return;
+    const { strip, tokens } = live.current;
+    paintGlass(el, frame, tokens, strip === 'right');
+    // The strip's button is well below the top, so there the glass grows upward as well.
+    const grown = (frame.height - CLOSED_PX) / Math.max(1, menuHeight() - CLOSED_PX);
+    el.style.translate = strip ? `0 ${(STRIP_MENU_MARGIN_PX - el.offsetTop) * grown}px` : '';
+  };
 
   useLayoutEffect(() => {
     const m = createMenuMotion({
@@ -79,10 +112,10 @@ export function MotionShell({
       reduced: () => live.current.reduced,
       size: () => ({
         width: root.current?.clientWidth ?? 0,
-        height: (root.current?.clientHeight ?? 0) - (glass.current?.offsetTop ?? 0) - 10,
+        height: menuHeight(),
       }),
       rows: () => glass.current?.querySelectorAll('.holo-row').length ?? 0,
-      paint: (frame) => glass.current && paintGlass(glass.current, frame, live.current.tokens),
+      paint,
       onOpenChange: setMenuOpen,
     });
     motion.current = m;
@@ -111,6 +144,7 @@ export function MotionShell({
     root,
     () => motion.current,
     () => !live.current.canPin && !isPending(nav.state.peek().status),
+    () => live.current.strip,
   );
 
   // The button is hidden, so not focusable, until the closed menu has rendered. Runs before the
@@ -210,9 +244,9 @@ export function MotionShell({
   return (
     <div
       ref={root}
-      class={`shell${pinned ? ' pinned' : ''}${immersive.value ? ' immersive' : ''}`}
+      class={`shell${pinned ? ' pinned' : ''}${immersive.value ? ' immersive' : ''}${strip ? ` strip strip-${strip}` : ''}`}
       style={{
-        '--header-h': `${tokens.header.heightPx}px`,
+        '--header-h': strip ? '0px' : `${tokens.header.heightPx}px`,
         '--button-d': `${tokens.header.buttonDiameterPx}px`,
         '--header-inset': `${tokens.header.insetPx}px`,
         '--title-gap': `${tokens.header.titleGapPx}px`,

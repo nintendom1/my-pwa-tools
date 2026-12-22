@@ -6,7 +6,13 @@ import type { MenuFrame } from './menuMotion';
 import type { MotionTokens } from './tokens';
 
 /** Draw one frame of the menu. The shell and the previews both go through here. */
-export function paintGlass(glass: HTMLElement, frame: MenuFrame, tokens: MotionTokens): void {
+export function paintGlass(
+  glass: HTMLElement,
+  frame: MenuFrame,
+  tokens: MotionTokens,
+  /** The glass hangs off the right edge and grows to the left. */
+  mirrored = false,
+): void {
   const m = tokens.menu;
   glass.classList.toggle('expanded', frame.expanded);
   glass.style.width = `${frame.width}px`;
@@ -18,7 +24,8 @@ export function paintGlass(glass: HTMLElement, frame: MenuFrame, tokens: MotionT
     content.style.width = `${frame.fullWidth - 2}px`; // inside the 1px border
     content.style.paddingLeft = `${m.paddingLeftPx}px`;
     content.style.paddingRight = `${m.paddingRightPx}px`;
-    content.style.transform = `translate3d(${contentX(frame.width, frame.fullWidth)}px, 0, 0)`;
+    const x = mirrored ? 0 : contentX(frame.width, frame.fullWidth);
+    content.style.transform = `translate3d(${x}px, 0, 0)`;
   }
   paintHolo(glass, frame.elapsed, m);
 }
