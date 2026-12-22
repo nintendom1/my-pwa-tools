@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { setImmersive, immersive } from '../../../shell/immersive';
-import { confirmLeave, setLeaveGuard } from '../../../shell/leaveGuard';
+import { confirmLeave, leaveRequest, setLeaveGuard } from '../../../shell/leaveGuard';
 import { ExtrasPrompt } from '../../../shell/offline/ExtrasPrompt';
 import { useExtras } from '../../../shell/offline/useExtras';
 import { probablyTooLarge } from '../session';
@@ -67,6 +67,12 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
   const fsUsed = useRef(false);
+  // Real fullscreen sits above the shell, so the "Leave the game?" dialog would be hidden behind
+  // it: leave fullscreen whenever a confirmation is waiting.
+  const asking = leaveRequest.value !== null;
+  useEffect(() => {
+    if (asking && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, [asking]);
   const toggleImmersive = () => {
     const on = !immersive.value;
     setImmersive(on);

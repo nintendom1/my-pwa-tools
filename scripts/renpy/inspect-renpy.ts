@@ -695,8 +695,11 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
         const box = await frameBox(p);
         if (box.y > 8 || box.y + box.height < vh - 60)
           throw new Error(`game does not fill the screen: y ${box.y}, h ${box.height}, vh ${vh}`);
-        // Desktop width pins the tool list as a sidebar; narrower screens have the menu button.
+        // Real fullscreen sits above the whole page (the toggle or Esc leaves it); otherwise the
+        // tools menu must stay reachable: a sidebar on desktop widths, the menu button elsewhere.
+        const fs = await p.evaluate(() => !!document.fullscreenElement);
         const nav =
+          fs ||
           (await p.getByRole('button', { name: 'Open tools menu' }).isVisible()) ||
           (await p.getByRole('navigation', { name: 'Tools' }).isVisible());
         if (!nav) throw new Error('no way to reach the tools menu in immersive mode');
@@ -705,7 +708,8 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
         await p.waitForTimeout(500);
         if (!(await header.isVisible())) throw new Error('header did not come back');
         await p.getByRole('button', { name: 'Fill the screen' }).click();
-        await closeGame(p);
+        await p.waitForTimeout(500);
+        await closeGame(p); // the Leave dialog must be visible above fullscreen
         await p.waitForTimeout(500);
         if (!(await header.isVisible())) throw new Error('immersive stuck after leaving the game');
       } finally {

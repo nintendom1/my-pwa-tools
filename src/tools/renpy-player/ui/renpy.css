@@ -431,3 +431,12 @@
     animation: none !important;
   }
 }
+
+/* A taller, square hit area: a tap on the rounded corner of a control must not reach the game. */
+.rp-close::before,
+.rp-immersive-toggle::before,
+.rp-menu-touch::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
