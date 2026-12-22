@@ -35,6 +35,28 @@
 .rp-panel button.rp-danger {
   color: var(--danger);
 }
+/* Over the game, so fixed colours: they must read on any picture, in either theme. */
+.rp-stage button {
+  color: #fff;
+  background: rgba(16, 18, 20, 0.78);
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  border-radius: 22px;
+}
+.rp-stage button:hover,
+.rp-stage button:active {
+  background: #3a3f46;
+}
+.rp-stage button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.rp-stage .rp-ctl {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
 /* The game iframe swallows touches; this strip keeps the shell's left-edge swipe working. */
 .rp-edge {
   position: absolute;
@@ -326,20 +348,17 @@
 .rp-menu-touch {
   position: absolute;
   z-index: 3;
-  opacity: 0.55;
-  border-radius: 22px;
   top: 8px;
 }
 .rp-immersive-toggle {
   right: calc(60px + env(safe-area-inset-right));
 }
 .rp-menu-touch {
-  display: none;
   right: calc(112px + env(safe-area-inset-right));
 }
-@media (pointer: coarse) {
-  .rp-menu-touch {
-    display: block;
+@media not all and (pointer: coarse) {
+  .rp-stage .rp-menu-touch {
+    display: none;
   }
 }
 .rp-rotate {
@@ -354,21 +373,12 @@
   background: rgba(0, 0, 0, 0.75);
   border-radius: 22px;
 }
-.rp-rotate button {
-  border-radius: 22px;
-}
 
 .rp-close {
   position: absolute;
   z-index: 3;
   top: 8px;
   right: calc(8px + env(safe-area-inset-right));
-  opacity: 0.55;
-  border-radius: 22px;
-}
-.rp-close:hover,
-.rp-close:focus-visible {
-  opacity: 1;
 }
 .rp-banner {
   position: absolute;

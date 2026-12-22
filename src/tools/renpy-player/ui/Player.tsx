@@ -9,6 +9,7 @@ import { readRotateHintDismissed, writeMarker, writeRotateHintDismissed } from '
 import { copyReport } from './copyReport';
 import { Cover } from './Library';
 import type { LiveState, Progress, Stage } from './playerTypes';
+import { StageIcon } from './StageIcon';
 import { sendEscape } from './stageView';
 import { unlockVideos } from '../player/videoUnlock';
 import { useGameSession } from './useGameSession';
@@ -191,40 +192,41 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
           <p>{progress?.text || 'Starting…'}</p>
         </div>
       )}
-      <button class="rp-close" onClick={close} aria-label="Close game">
-        ✕
+      <button class="rp-ctl rp-close" onClick={close} aria-label="Close game">
+        <StageIcon name="close" />
       </button>
       <button
-        class="rp-immersive-toggle"
+        class="rp-ctl rp-immersive-toggle"
         onClick={toggleImmersive}
         aria-pressed={immersive.value}
         aria-label={immersive.value ? 'Show the header' : 'Fill the screen'}
       >
-        {immersive.value ? '⤡' : '⤢'}
+        <StageIcon name={immersive.value ? 'shrink' : 'expand'} />
       </button>
       {started && (
         <button
-          class="rp-menu-touch"
+          class="rp-ctl rp-menu-touch"
           onClick={() => {
             sendEscape(frame.current, location.origin);
             frame.current?.contentWindow?.focus();
           }}
           aria-label="Game menu"
         >
-          ☰
+          <StageIcon name="menu" />
         </button>
       )}
       {started && portrait && !hintGone && (
         <div class="rp-rotate" role="note">
           <span>Rotate for a larger picture</span>
           <button
+            class="rp-ctl"
             onClick={() => {
               writeRotateHintDismissed();
               setHintGone(true);
             }}
             aria-label="Dismiss hint"
           >
-            ✕
+            <StageIcon name="close" />
           </button>
         </div>
       )}
