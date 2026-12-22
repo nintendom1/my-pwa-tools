@@ -13,7 +13,15 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["src", "scripts", "vite.config.ts", "playwright.config.ts", "commitlint.config.js"]
+  "include": [
+    "src",
+    "convex",
+    "scripts",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "commitlint.config.js"
+  ]
 }

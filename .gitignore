@@ -8,7 +8,9 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.production
 .claude/settings.local.json
 .DS_Store
 Thumbs.db
 vendor/
+.convex/

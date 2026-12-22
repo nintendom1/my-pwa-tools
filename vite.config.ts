@@ -122,5 +122,30 @@ export default defineConfig({
       },
     }),
   ],
-  test: { environment: 'node', include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'app',
+          environment: 'node',
+          include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'convex',
+          environment: 'edge-runtime',
+          include: ['convex/**/*.test.ts'],
+          env: {
+            SITE_URL: 'https://app.example/tools/',
+            AGENT_SECRET: 'only-for-tests-only-for-tests-only-for-tests',
+            CONVEX_CLOUD_URL: 'https://cloud.example',
+            CONVEX_SITE_URL: 'https://backend.example',
+          },
+        },
+      },
+    ],
+  },
 });
