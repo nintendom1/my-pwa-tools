@@ -5,7 +5,7 @@ import { motionTokens } from '../motion/tokens';
 import { tools } from '../tools/registry';
 import { LeaveDialog } from './LeaveDialog';
 import { MotionShell } from './MotionShell';
-import { navigate, routing, shellNavigator } from './router';
+import { navigate, routing, shellNavigator, startRouting } from './router';
 import { SETTINGS_ID } from './routes';
 import { isDesktop, sidebarCollapsed } from './state';
 
@@ -14,7 +14,7 @@ const settingsItem = { id: SETTINGS_ID, name: 'Settings', icon: '⚙️' };
 
 export function App() {
   const reduced = reducedMotion.value;
-  useEffect(() => routing.start(), []);
+  useEffect(startRouting, []);
   useEffect(() => {
     document.documentElement.toggleAttribute('data-reduced-motion', reduced);
   }, [reduced]);

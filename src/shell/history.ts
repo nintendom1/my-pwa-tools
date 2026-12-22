@@ -4,7 +4,7 @@
  */
 import { confirmLeave, isGuarded } from './leaveGuard';
 import { isPending, type Navigator } from './navigation';
-import { hashFor, parseHash } from './routes';
+import { hashFor, parseBoardHash, parseHash } from './routes';
 
 export interface HistoryHost {
   hash: () => string;
@@ -19,7 +19,8 @@ export interface HistoryHost {
   stamp?: (index: number) => void;
 }
 
-export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, toolIds: string[]) {
+/** `ids` lists the workspaces that exist right now, the fallback first. */
+export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, ids: () => string[]) {
   /** hash of the entry we added ourselves for the navigation in flight */
   let pushed: string | null = null;
 
@@ -44,7 +45,7 @@ export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, toolIds: st
     const current = nav.state.peek().current?.id;
     const allowed = allowNext;
     allowNext = false;
-    if (!allowed && isGuarded() && current && parseHash(hash, toolIds) !== current) {
+    if (!allowed && isGuarded() && current && parseHash(hash, ids()) !== current) {
       // Back, forward or a hand-edited hash while a tool must not be left silently: undo the move
       // (in place, so no history entry is lost), ask, and follow it only if the owner leaves.
       pushed = null;
@@ -67,7 +68,10 @@ export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, toolIds: st
     }
     if (hash !== pushed) pushed = null;
     track();
-    nav.request(parseHash(hash, toolIds));
+    const id = parseHash(hash, ids());
+    // A board that is gone gives up its address; if it comes back, opening it must change the hash.
+    if (parseBoardHash(hash) && id === ids()[0]) host.replace(hashFor(id));
+    nav.request(id);
   };
   host.onChange(sync);
 
@@ -91,6 +95,11 @@ export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, toolIds: st
       sync();
     },
     cancel,
+    /** The workspaces changed: leave the current one if it no longer exists. */
+    recheck: () => {
+      allowNext = true;
+      sync();
+    },
     /** `confirmed`: the owner already chose Leave for this change, so the guard must not ask again. */
     navigate(id: string, confirmed = false) {
       const s = nav.state.peek();

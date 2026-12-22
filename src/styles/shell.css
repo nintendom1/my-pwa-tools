@@ -34,6 +34,16 @@
   overscroll-behavior: contain;
 }
 
+/* A workspace that lays itself out (a board) gets the whole area under the header: no padding, so
+   it handles the safe areas and its own scrolling. */
+.shell-main:has(> .workspace-fill) {
+  padding: 0;
+}
+.workspace-fill {
+  display: flow-root;
+  height: 100%;
+}
+
 .tool-header {
   flex: none;
   display: flex;
@@ -160,6 +170,7 @@
   padding-bottom: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y; /* a long list scrolls; sideways stays with the swipe */
   scrollbar-width: none; /* the rows overflow while the glass is still growing */
   visibility: hidden;
 }
@@ -212,6 +223,17 @@
 .text-button {
   font-size: 13px;
 }
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.menu-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
 .menu-footer {
   margin-top: auto;
 }
@@ -238,6 +260,12 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+}
+.holo-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .holo-content .glyph {
   display: inline-block;
@@ -370,6 +398,9 @@
   color: var(--fg);
 }
 
+button.setting-row + button.setting-row {
+  margin-top: 8px;
+}
 button.setting-row {
   width: 100%;
   font: inherit;
@@ -407,6 +438,13 @@ button.setting-row {
 }
 .info-row + .info-row {
   border-top: 1px solid var(--border);
+}
+.info-row > .pane-button {
+  margin-top: 0;
+}
+.info-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .info-value {
   color: var(--muted);

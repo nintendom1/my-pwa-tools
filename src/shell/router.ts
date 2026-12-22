@@ -1,14 +1,22 @@
-import type { ComponentType } from 'preact';
+import { computed, effect } from '@preact/signals';
+import { h, type ComponentType } from 'preact';
+import { boards, load } from '../boards/store';
+import { startSync } from '../boards/sync';
 import { motionTokens } from '../motion/tokens';
 import { tools } from '../tools/registry';
 import { bindHistory } from './history';
 import { confirmLeave, isGuarded } from './leaveGuard';
 import { createNavigator, type LoadContext } from './navigation';
-import { SETTINGS_ID } from './routes';
+import { approvalOf, boardUidOf, parseBoardHash, SETTINGS_ID } from './routes';
 import { SettingsView } from './SettingsView';
 
 async function loadWorkspace(id: string, { signal }: LoadContext): Promise<ComponentType> {
   if (id === SETTINGS_ID) return SettingsView;
+  const page = approvalOf(id);
+  if (page) {
+    const { default: ApprovePage } = await import('../account/ApprovePage');
+    return () => h(ApprovePage, { page });
+  }
   const tool = tools.find((t) => t.id === id);
   if (!tool) throw new Error(`Unknown tool "${id}"`);
   const module = await tool.load();
@@ -37,8 +45,24 @@ export const routing = bindHistory(
     },
     stamp: (idx) => history.replaceState({ ...((history.state as object | null) ?? {}), idx }, ''),
   },
-  tools.map((t) => t.id),
+  () => tools.map((t) => t.id),
 );
+
+/** Starts syncing and shows the first workspace. Only a link to a board has to wait for the saved boards. */
+export function startRouting(): () => void {
+  const stopSync = startSync(computed(() => !!boardUidOf(currentId.value)));
+  const loaded = load();
+  if (parseBoardHash(location.hash)) void loaded.then(routing.start);
+  else routing.start();
+  return stopSync;
+}
+
+// The open board was archived or cleared, here or in another tab: leave it.
+const currentId = computed(() => shellNavigator.state.value.current?.id);
+effect(() => {
+  const uid = boardUidOf(currentId.value);
+  if (uid && !boards.value.some((b) => b.uid === uid)) queueMicrotask(routing.recheck);
+});
 
 export const navigate = (id: string): void => {
   if (isGuarded() && id !== shellNavigator.state.peek().current?.id) {

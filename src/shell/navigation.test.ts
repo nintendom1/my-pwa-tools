@@ -112,9 +112,9 @@ describe('navigator', () => {
 });
 
 describe('history', () => {
-  async function browser() {
+  async function browser(first = '#/tools/a', ids = ['a', 'b', 'c']) {
     const t = setup();
-    const entries = ['#/tools/a'];
+    const entries = [first];
     let index = 0;
     let changed = () => {};
     const routing = bindHistory(
@@ -132,7 +132,7 @@ describe('history', () => {
         },
         onChange: (fn) => (changed = fn),
       },
-      ['a', 'b', 'c'],
+      () => ids,
     );
     routing.start();
     await t.finish(0);
@@ -141,7 +141,12 @@ describe('history', () => {
       index--;
       changed();
     };
-    return { ...t, routing, where, pressBack };
+    /** A link, or a card opening: the address changes without going through the router. */
+    const visit = (hash: string) => {
+      entries.splice(++index, Infinity, hash);
+      changed();
+    };
+    return { ...t, routing, where, pressBack, visit };
   }
 
   it('cancels on Back without leaving the app', async () => {
@@ -160,5 +165,27 @@ describe('history', () => {
     routing.cancel();
     expect(where()).toEqual(['#/tools/a']);
     expect(state().current!.id).toBe('a');
+  });
+
+  it('keeps a board open while its cards open and close', async () => {
+    const { loads, state, visit, pressBack } = await browser('#/boards/x1', ['a', 'board:x1']);
+    expect(state().current!.id).toBe('board:x1');
+    visit('#/boards/x1/card-1');
+    pressBack();
+    expect(state()).toMatchObject({ status: 'idle', current: { id: 'board:x1' } });
+    expect(loads).toHaveLength(1);
+  });
+
+  it('leaves a board that is gone, and can open it again once it is back', async () => {
+    const ids = ['a', 'board:x1'];
+    const { routing, state, where, finish } = await browser('#/boards/x1/card-1', ids);
+    ids.pop();
+    routing.recheck();
+    await finish(1);
+    expect(state().current!.id).toBe('a');
+    expect(where()).toEqual(['#/tools/a']);
+    ids.push('board:x1');
+    routing.navigate('board:x1');
+    expect(state().current!.id).toBe('board:x1');
   });
 });
