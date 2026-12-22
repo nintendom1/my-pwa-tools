@@ -1,17 +1,22 @@
 import { computed, effect } from '@preact/signals';
 import { h, type ComponentType } from 'preact';
-import { boards, load } from '../boards/store';
+import { boards, createBoard, load } from '../boards/store';
 import { startSync } from '../boards/sync';
 import { motionTokens } from '../motion/tokens';
 import { tools } from '../tools/registry';
 import { bindHistory } from './history';
 import { confirmLeave, isGuarded } from './leaveGuard';
 import { createNavigator, type LoadContext } from './navigation';
-import { approvalOf, boardUidOf, parseBoardHash, SETTINGS_ID } from './routes';
+import { approvalOf, boardId, boardUidOf, parseBoardHash, SETTINGS_ID } from './routes';
 import { SettingsView } from './SettingsView';
 
 async function loadWorkspace(id: string, { signal }: LoadContext): Promise<ComponentType> {
   if (id === SETTINGS_ID) return SettingsView;
+  const boardUid = boardUidOf(id);
+  if (boardUid) {
+    const { default: BoardView } = await import('../boards/ui/BoardView');
+    return () => h('div', { class: 'workspace-fill' }, h(BoardView, { boardUid }));
+  }
   const page = approvalOf(id);
   if (page) {
     const { default: ApprovePage } = await import('../account/ApprovePage');
@@ -45,7 +50,7 @@ export const routing = bindHistory(
     },
     stamp: (idx) => history.replaceState({ ...((history.state as object | null) ?? {}), idx }, ''),
   },
-  () => tools.map((t) => t.id),
+  () => [...tools.map((t) => t.id), ...boards.peek().map((b) => boardId(b.uid))],
 );
 
 /** Starts syncing and shows the first workspace. Only a link to a board has to wait for the saved boards. */
@@ -71,3 +76,7 @@ export const navigate = (id: string): void => {
   }
   routing.navigate(id);
 };
+
+/** Makes a board and opens it. Asks first, so staying in a guarded tool leaves no stray board. */
+export const openNewBoard = (): void =>
+  void confirmLeave().then((leave) => leave && routing.navigate(boardId(createBoard()), true));

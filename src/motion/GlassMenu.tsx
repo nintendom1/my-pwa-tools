@@ -1,6 +1,6 @@
 import type { ComponentChildren, Ref } from 'preact';
 import { paintHolo } from './holo';
-import { HoloRows, type MenuItem } from './HoloRows';
+import { HoloRows, MenuSectionRows, type MenuItem, type MenuSection } from './HoloRows';
 import { buttonOpacity, contentX } from './menuGeometry';
 import type { MenuFrame } from './menuMotion';
 import type { MotionTokens } from './tokens';
@@ -31,12 +31,14 @@ export function GlassMenu({
   open,
   inert,
   items,
+  section,
   footer,
   currentId,
   headingAction,
   onToggle,
   onClose,
   onPick,
+  onAdd,
 }: {
   glassRef: Ref<HTMLDivElement>;
   buttonRef?: Ref<HTMLButtonElement>;
@@ -44,12 +46,14 @@ export function GlassMenu({
   open: boolean;
   inert?: boolean;
   items: MenuItem[];
+  section?: MenuSection;
   footer?: MenuItem[];
   currentId: string | null;
   headingAction?: ComponentChildren;
   onToggle: () => void;
   onClose: () => void;
   onPick: (id: string, content: HTMLElement) => void;
+  onAdd?: (button: HTMLElement) => void;
 }) {
   return (
     <div ref={glassRef} class="glass" data-open={open} inert={inert}>
@@ -70,6 +74,9 @@ export function GlassMenu({
           {headingAction}
         </div>
         <HoloRows items={items} currentId={currentId} onPick={onPick} />
+        {section && onAdd && (
+          <MenuSectionRows section={section} currentId={currentId} onPick={onPick} onAdd={onAdd} />
+        )}
         {footer && (
           <div class="menu-footer">
             <HoloRows items={footer} currentId={currentId} onPick={onPick} />

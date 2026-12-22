@@ -8,7 +8,7 @@ import { BlurThrough } from '../motion/BlurThrough';
 import type { Clock } from '../motion/clock';
 import { emitEcho } from '../motion/echo';
 import { GlassMenu, paintGlass } from '../motion/GlassMenu';
-import { HoloRows, type MenuItem } from '../motion/HoloRows';
+import { HoloRows, MenuSectionRows, type MenuItem, type MenuSection } from '../motion/HoloRows';
 import { LoadingPanel } from '../motion/LoadingPanel';
 import { createMenuMotion, type MenuMotion } from '../motion/menuMotion';
 import type { MotionTokens } from '../motion/tokens';
@@ -20,6 +20,7 @@ import { ToolHeader } from './ToolHeader';
 export function MotionShell({
   appName,
   items,
+  section,
   footer,
   nav,
   onSelect,
@@ -34,6 +35,8 @@ export function MotionShell({
 }: {
   appName: string;
   items: MenuItem[];
+  /** more rows under the items, such as Boards */
+  section?: MenuSection;
   footer: MenuItem[];
   nav: Navigator<ComponentType>;
   onSelect: (id: string) => void;
@@ -52,7 +55,7 @@ export function MotionShell({
   const { status, current } = state;
   const pending = isPending(status);
   const nameOf = (id: string | null | undefined) =>
-    [...items, ...footer].find((i) => i.id === id)?.name;
+    [...items, ...(section?.items ?? []), ...footer].find((i) => i.id === id)?.name;
 
   const root = useRef<HTMLDivElement>(null);
   const glass = useRef<HTMLDivElement>(null);
@@ -110,9 +113,16 @@ export function MotionShell({
     () => !live.current.canPin && !isPending(nav.state.peek().status),
   );
 
+  // The button is hidden, so not focusable, until the closed menu has rendered. Runs before the
+  // effect below that focuses a new workspace's name, so that one wins.
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!menuOpen && refocus.current) menuButton.current?.focus({ preventScroll: true });
+    refocus.current = false;
+  }, [menuOpen]);
   const closeMenu = () => {
+    refocus.current = true;
     motion.current?.close();
-    menuButton.current?.focus({ preventScroll: true });
   };
 
   // Where focus goes back to if a navigation is abandoned.
@@ -130,6 +140,13 @@ export function MotionShell({
     }
     // Echo, retract and navigation all start now; nothing waits for an animation.
     onSelect(id);
+    if (fromMenu) closeMenu();
+  };
+
+  const add = (button: HTMLElement) => {
+    const fromMenu = glass.current?.contains(button) ?? false;
+    origin.current = fromMenu ? menuButton.current : button;
+    section?.onAdd();
     if (fromMenu) closeMenu();
   };
 
@@ -174,20 +191,20 @@ export function MotionShell({
     }
   }, [current?.id]);
 
-  const lastStatus = useRef(status);
+  const last = useRef({ status, id: current?.id });
   useEffect(() => {
-    const was = lastStatus.current;
-    lastStatus.current = status;
-    if ((status === 'loading' || status === 'error') && was !== status) {
+    const was = last.current;
+    last.current = { status, id: current?.id };
+    if ((status === 'loading' || status === 'error') && was.status !== status) {
       root.current
         ?.querySelector<HTMLElement>('.blur-overlay button')
         ?.focus({ preventScroll: true });
     }
-    const abandoned = status === 'canceled' || (status === 'idle' && was === 'pending');
-    if (abandoned && state.current?.id === shownId.current) {
+    const abandoned = status === 'canceled' || (status === 'idle' && was.status === 'pending');
+    if (abandoned && was.id === current?.id) {
       origin.current?.focus({ preventScroll: true });
     }
-  }, [status]);
+  }, [status, current?.id]);
 
   const Tool = current?.module;
   return (
@@ -218,6 +235,14 @@ export function MotionShell({
             </button>
           </div>
           <HoloRows items={items} currentId={current?.id ?? null} onPick={pick} />
+          {section && (
+            <MenuSectionRows
+              section={section}
+              currentId={current?.id ?? null}
+              onPick={pick}
+              onAdd={add}
+            />
+          )}
           <div class="menu-footer">
             <HoloRows items={footer} currentId={current?.id ?? null} onPick={pick} />
           </div>
@@ -268,6 +293,7 @@ export function MotionShell({
           open={menuOpen}
           inert={pending && !!current}
           items={items}
+          section={section}
           footer={footer}
           currentId={current?.id ?? null}
           headingAction={
@@ -287,6 +313,7 @@ export function MotionShell({
           onToggle={() => motion.current?.open()}
           onClose={closeMenu}
           onPick={pick}
+          onAdd={add}
         />
       )}
       <div ref={echoLayer} class="echo-layer" aria-hidden="true" />
