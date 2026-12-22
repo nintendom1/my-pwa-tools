@@ -6,7 +6,7 @@ import type { SessionMarker, SessionPhase } from './types';
 export const MARKER_KEY = 'renpy-player/session';
 export const ACK_KEY = 'renpy-player/ack';
 export const LOG_KEY = 'renpy-player/log';
-export const LOG_LINES = 200;
+export const LOG_LINES = 500;
 /** Consecutive unclean endings after which the game is probably too big for this device. */
 export const TOO_LARGE_AFTER = 2;
 /** No heartbeat for this long while the page is visible offers "Close game". */

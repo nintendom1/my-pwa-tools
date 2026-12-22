@@ -1,6 +1,6 @@
 /* Browser script for the game iframe (ES2017, no modules). Imported as raw text by host.ts and
    inlined into the srcdoc; window.__CFG is injected before it runs. */
-/* global window, document, parent, setInterval, XMLHttpRequest, IDBFS, FS, Module, URL, MutationObserver, KeyboardEvent */
+/* global window, document, parent, setInterval, XMLHttpRequest, IDBFS, FS, Module, URL, MutationObserver, KeyboardEvent, AudioContext, HEAPU8 */
 (function () {
   var C = window.__CFG,
     P = function (m) {
@@ -10,6 +10,36 @@
         void e; // ignored on purpose
       }
     };
+  function log(line) {
+    P({ type: 'log', line: line });
+  }
+  function mb(bytes) {
+    return Math.round(bytes / 1048576) + ' MB';
+  }
+  // The engine's file errors carry only a number and print as "[object Object]".
+  var ERRNO = {
+    2: 'no permission',
+    44: 'no such file or folder',
+    48: 'out of memory',
+    51: 'disk full',
+  };
+  function describe(e, fallback) {
+    if (!e || typeof e !== 'object') return String(e || fallback || 'Unknown error');
+    if (typeof e.errno === 'number')
+      return 'File error ' + e.errno + (ERRNO[e.errno] ? ' (' + ERRNO[e.errno] + ')' : '');
+    return (
+      (e.name && e.name !== 'Error' ? e.name + ': ' : '') + (e.message || fallback || String(e))
+    );
+  }
+  function logStack(e) {
+    if (e && e.stack)
+      String(e.stack)
+        .split('\n')
+        .slice(0, 12)
+        .forEach(function (l) {
+          if (l.trim()) log('    ' + l.trim().slice(0, 200));
+        });
+  }
   window.gameZipURL = C.gameZipUrl;
   var base = new URL('.', document.baseURI).pathname + 'game/';
   function redirect(u) {
@@ -28,6 +58,15 @@
   XMLHttpRequest.prototype.open = function (m, u) {
     var a = Array.prototype.slice.call(arguments);
     a[1] = redirect(u);
+    if (a[1] !== u) {
+      var name = String(u).replace(/^.*?game\//, '');
+      this.addEventListener('loadend', function () {
+        var n = this.response && this.response.byteLength;
+        log(
+          n ? '[file] ' + name + ' ' + mb(n) : '[file] FAILED ' + name + ' status ' + this.status,
+        );
+      });
+    }
     return xo.apply(this, a);
   };
   var fe = window.fetch;
@@ -120,11 +159,15 @@
   window.addEventListener('error', function (e) {
     var m = e && e.message;
     if (!m || /ResizeObserver/.test(m)) return;
-    P({ type: 'error', message: String(m).slice(0, 500) });
+    log('[error] at ' + String(e.filename || '?').slice(-80) + ':' + e.lineno + ':' + e.colno);
+    logStack(e.error);
+    P({ type: 'error', message: describe(e.error, m).slice(0, 500) });
   });
   window.addEventListener('unhandledrejection', function (e) {
     var r = e && e.reason;
-    P({ type: 'error', message: String((r && r.message) || r).slice(0, 500) });
+    log('[error] unhandled promise rejection');
+    logStack(r);
+    P({ type: 'error', message: describe(r).slice(0, 500) });
   });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') sync();
@@ -136,6 +179,62 @@
   setInterval(function () {
     P({ type: 'heartbeat' });
   }, 1000);
+  // The engine reports sound and video trouble only on the console.
+  ['warn', 'error'].forEach(function (level) {
+    var original = console[level];
+    console[level] = function () {
+      log('[' + level + '] ' + Array.prototype.map.call(arguments, String).join(' '));
+      return original.apply(console, arguments);
+    };
+  });
+  // Decoded sound is far larger than the file and counts against the page's memory.
+  if (window.AudioContext) {
+    var decode = AudioContext.prototype.decodeAudioData;
+    AudioContext.prototype.decodeAudioData = function (data, ok, bad) {
+      return decode.call(
+        this,
+        data,
+        function (b) {
+          log(
+            '[audio] ' + Math.round(b.duration) + ' s = ' + mb(b.length * b.numberOfChannels * 4),
+          );
+          if (ok) ok(b);
+        },
+        bad,
+      );
+    };
+  }
+  // Where the script is and how much memory is in use, so a page killed without an error still
+  // leaves a trail. The query runs in a scope of its own: it adds nothing to the game or its saves.
+  var QUERY =
+    "import sys; R = sys.modules['renpy']; c = R.display.im.cache; " +
+    'result = list(R.exports.get_filename_line()) + [c.get_total_size() * 4, c.cache_limit * 4]';
+  var asking = false,
+    lastState = '',
+    lastStateAt = 0;
+  function reportState() {
+    if (asking || typeof window.renpy_exec !== 'function') return;
+    asking = true;
+    window
+      .renpy_exec(QUERY)
+      .then(
+        function (r) {
+          return r[0] + ':' + r[1] + ', images ' + mb(r[2]) + ' of ' + mb(r[3]);
+        },
+        function (e) {
+          return 'position unknown (' + describe(e) + ')';
+        },
+      )
+      .then(function (s) {
+        asking = false;
+        var heap = typeof HEAPU8 === 'undefined' ? '' : ', engine ' + mb(HEAPU8.length);
+        s += heap;
+        if (s === lastState && Date.now() - lastStateAt < 60000) return;
+        lastState = s;
+        lastStateAt = Date.now();
+        log('[state] ' + s);
+      });
+  }
   // Real engine progress for the loading screen: the runtime writes its status into these nodes.
   var lastProg = '';
   function reportProgress() {
@@ -210,6 +309,7 @@
     var pe = window.presplashEnd;
     window.presplashEnd = function () {
       P({ type: 'started' });
+      setInterval(reportState, 5000);
       return pe && pe.apply(this, arguments);
     };
     window.atExit = function () {

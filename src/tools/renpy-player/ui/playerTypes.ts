@@ -10,6 +10,8 @@ export type Stage =
 export interface LiveState {
   lastBeat: number;
   log: string[];
+  /** When this attempt began, for the times in the log. */
+  startedAt: number;
   crashes: number;
 }
 

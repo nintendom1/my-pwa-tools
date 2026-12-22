@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { appendLog, beginSession, isFrozen, withPhase } from '../session';
+import { plain, stamp } from '../report';
 import type { GameRecord, HostMessage } from '../types';
 import { parseProgress } from './stageView';
 import { readMarker, writeLog, writeMarker } from './persist';
@@ -17,18 +18,25 @@ export function useHostMessages(
   { live, setStage, setLog, setProgress, setStarted }: PlayerShared,
 ): () => Promise<void> {
   useEffect(() => {
-    let flushed = 0;
-    const flush = () => writeLog(live.current.log);
+    let dirty = false;
+    let reason: string | undefined;
+    const flush = () => {
+      dirty = false;
+      writeLog({ gameId: game.id, reason, lines: live.current.log });
+    };
+    const add = (raw: string) => {
+      const line = plain(raw);
+      if (!line) return;
+      const l = live.current;
+      l.log = appendLog(l.log, stamp(line, Date.now() - l.startedAt));
+      dirty = true;
+    };
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
       const m = e.data as HostMessage;
       switch (m?.type) {
         case 'log':
-          live.current.log = appendLog(live.current.log, m.line);
-          if (Date.now() - flushed > 2000) {
-            flushed = Date.now();
-            flush();
-          }
+          add(m.line);
           break;
         case 'progress': {
           const p = parseProgress(m);
@@ -36,6 +44,8 @@ export function useHostMessages(
           break;
         }
         case 'started':
+          reason = undefined;
+          add('[player] first picture shown');
           setProgress(null);
           setStarted(true);
           writeMarker(withPhase(beginSession(readMarker(), game.id, 'running'), 'running'));
@@ -45,12 +55,15 @@ export function useHostMessages(
           setStage((s) => (s.kind === 'running' && s.frozen ? { ...s, frozen: false } : s));
           break;
         case 'webglcontextlost':
+          add('[player] the graphics context was lost');
           setStage((s) => (s.kind === 'running' ? { ...s, webgl: true } : s));
           break;
         case 'abort':
         case 'error': {
-          const reason = m.type === 'abort' ? m.reason : m.message;
-          const clean = m.type === 'abort' && reason.startsWith('exit');
+          const why = m.type === 'abort' ? m.reason : m.message;
+          const clean = m.type === 'abort' && why.startsWith('exit');
+          reason = why;
+          add(`[player] stopped: ${why}`);
           flush();
           setLog(live.current.log);
           if (clean) writeMarker(null);
@@ -58,13 +71,15 @@ export function useHostMessages(
             onCrashes(live.current.crashes + 1);
             writeMarker(null);
           }
-          setStage({ kind: 'stopped', reason, clean });
+          setStage({ kind: 'stopped', reason: why, clean });
           break;
         }
       }
     };
     window.addEventListener('message', onMessage);
     const tick = setInterval(() => {
+      // A killed page gets no last word, so the stored log is never more than a second behind.
+      if (dirty) flush();
       const frozen = isFrozen(
         Date.now(),
         live.current.lastBeat,
@@ -74,6 +89,8 @@ export function useHostMessages(
     }, 1000);
     const onVisible = () => {
       live.current.lastBeat = Date.now();
+      add(`[player] app ${document.visibilityState}`);
+      flush();
       if (document.visibilityState === 'hidden')
         frame.current?.contentWindow?.postMessage({ type: 'sync' }, location.origin);
     };
@@ -84,6 +101,7 @@ export function useHostMessages(
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pagehide', onVisible);
       clearInterval(tick);
+      if (dirty) flush();
     };
   }, [game, onCrashes, frame, live, setStage, setLog, setProgress, setStarted]);
 

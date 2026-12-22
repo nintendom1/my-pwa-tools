@@ -37,6 +37,7 @@ export function useGameSession(
     setProgress(null);
     setStarted(false);
     live.current.log = [];
+    live.current.startedAt = Date.now();
     setLog([]);
     writeMarker(
       beginSession(

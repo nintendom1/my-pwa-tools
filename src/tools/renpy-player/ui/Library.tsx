@@ -69,6 +69,9 @@ interface Props {
   saveSizes: Record<string, number>;
   onBackup: (g: GameRecord) => void | Promise<void>;
   onRestore: (g: GameRecord, file: File) => void | Promise<void>;
+  /** The game whose last session has a stored log. */
+  logFor?: string;
+  onCopyLog: (g: GameRecord) => void;
 }
 
 export function Library({
@@ -88,6 +91,8 @@ export function Library({
   saveSizes,
   onBackup,
   onRestore,
+  logFor,
+  onCopyLog,
 }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
@@ -379,6 +384,11 @@ export function Library({
                         >
                           Restore saves
                         </button>
+                        {logFor === g.id && (
+                          <button role="menuitem" onClick={act(() => onCopyLog(g))}>
+                            Copy last log
+                          </button>
+                        )}
                         {g.hasCover && (
                           <button role="menuitem" onClick={act(() => void onCover(g, null))}>
                             Use default

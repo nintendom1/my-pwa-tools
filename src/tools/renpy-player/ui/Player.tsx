@@ -5,7 +5,8 @@ import { ExtrasPrompt } from '../../../shell/offline/ExtrasPrompt';
 import { useExtras } from '../../../shell/offline/useExtras';
 import { probablyTooLarge } from '../session';
 import type { GameRecord } from '../types';
-import { readLog, readRotateHintDismissed, writeMarker, writeRotateHintDismissed } from './persist';
+import { readRotateHintDismissed, writeMarker, writeRotateHintDismissed } from './persist';
+import { copyReport } from './copyReport';
 import { Cover } from './Library';
 import type { LiveState, Progress, Stage } from './playerTypes';
 import { sendEscape } from './stageView';
@@ -29,7 +30,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   const [log, setLog] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
   const extras = useExtras('renpy-player', () => setAttempt((n) => n + 1));
-  const live = useRef<LiveState>({ lastBeat: Date.now(), log: [], crashes });
+  const live = useRef<LiveState>({ lastBeat: Date.now(), log: [], startedAt: Date.now(), crashes });
   live.current.crashes = crashes;
   const [progress, setProgress] = useState<Progress | null>(null);
   const [started, setStarted] = useState(false);
@@ -117,13 +118,10 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   };
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText((log.length ? log : readLog()).join('\n'));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard may be blocked; the log stays selectable */
-    }
+    // The clipboard may be blocked; the log on screen stays selectable.
+    if (!(await copyReport(game))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   };
 
   if (stage.kind === 'blocked')
