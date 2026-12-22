@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'preact/hooks';
 import { ExtrasPrompt } from '../../shell/offline/ExtrasPrompt';
 import { useExtras } from '../../shell/offline/useExtras';
 import type { GameRecord } from './types';
+import { PINNED_VERSION } from './import/detect';
 import { Library } from './ui/Library';
 import { RemoveDialog } from './ui/RemoveDialog';
 import { checkRuntime, type RuntimeStatus } from './player/host';
@@ -28,7 +29,7 @@ export default function RenpyPlayer() {
   useEffect(recheck, [recheck, extras.missing]);
 
   // A prompt can appear while the page is scrolled to a card menu: bring it into view.
-  const promptOpen = lib.keepNudge || !!lib.restoring;
+  const promptOpen = lib.keepNudge || !!lib.restoring || !!lib.versionAsk;
   useEffect(() => {
     if (promptOpen)
       document
@@ -141,6 +142,23 @@ export default function RenpyPlayer() {
           </div>
         </div>
       )}
+      {lib.versionAsk && (
+        <div
+          class="rp-panel rp-warn"
+          role="alertdialog"
+          aria-label="Other Ren'Py version"
+          data-rp-panel
+        >
+          <p>
+            "{lib.versionAsk.name}": Built with Ren'Py {lib.versionAsk.version}; this app runs{' '}
+            {PINNED_VERSION}. It may not work.
+          </p>
+          <div class="rp-row">
+            <button onClick={() => lib.answerVersion(true)}>Try anyway</button>
+            <button onClick={() => lib.answerVersion(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
       {lib.restoring && (
         <div class="rp-panel rp-warn" role="alertdialog" aria-label="Restore saves" data-rp-panel>
           <p>
@@ -170,6 +188,7 @@ export default function RenpyPlayer() {
           error={error}
           notice={notice}
           onPick={pick}
+          results={lib.results}
           onPlay={(g) => {
             setCrashes(0);
             setPlaying(g);

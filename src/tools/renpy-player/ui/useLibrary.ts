@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { importFile } from '../import/importer';
 import { startupPrompt, type StartupPrompt } from '../session';
 import { resizeCover } from '../import/coverImage';
@@ -16,7 +16,8 @@ import {
   saveCover,
   updateGame,
 } from '../store';
-import type { GameRecord } from '../types';
+import type { GameRecord, ImportResult } from '../types';
+import { runQueue, type QueueLine } from '../import/queue';
 import {
   backupFileName,
   buildBackup,
@@ -84,17 +85,61 @@ export function useLibrary() {
       .catch(() => setError('Could not read the stored games.'));
   }, [refresh]);
 
-  const pick = async (file: File) => {
+  const [versionAsk, setVersionAsk] = useState<{ name: string; version: string } | null>(null);
+  const versionResolve = useRef<((ok: boolean) => void) | null>(null);
+  const [results, setResults] = useState<QueueLine[]>([]);
+  const answerVersion = (ok: boolean) => {
+    versionResolve.current?.(ok);
+    versionResolve.current = null;
+    setVersionAsk(null);
+  };
+
+  /** Imports the files one after another; each ends in a result line. */
+  const pick = async (input: File | File[]) => {
+    const files = Array.isArray(input) ? input : [input];
+    if (busy || files.length === 0) return;
     setError(null);
+    setNotice(null);
+    setResults([]);
     setPrompt({ kind: 'none' });
     writeMarker({ gameId: '', phase: 'importing', crashes: 0 });
     setBusy({ fraction: 0, label: 'Starting' });
-    const result = await importFile(file, file.name, (fraction, label) =>
-      setBusy({ fraction, label }),
-    );
+    const known = new Set(games.map((g) => g.id));
+    let imported = 0;
+    let wasNew = false; // set by run() for the file it just handled; read by wasThere()
+    const lines = await runQueue(files, {
+      nameOf: (f) => f.name,
+      wasThere: () => !wasNew,
+      run: async (file, i, total) => {
+        const prefix = total > 1 ? `${i + 1} of ${total}: ${file.name}` : '';
+        const progress = (fraction: number, label: string) =>
+          setBusy({ fraction, label: prefix ? `${prefix} · ${label}` : label });
+        let r: ImportResult = await importFile(file, file.name, progress);
+        if (!r.ok && r.code === 'version-mismatch' && r.detectedVersion) {
+          const version = r.detectedVersion;
+          // Stay busy while asking: no second import, Remove or backup may start meanwhile.
+          setBusy({ fraction: 0, label: 'Waiting for your answer' });
+          const go = await new Promise<boolean>((res) => {
+            versionResolve.current = res;
+            setVersionAsk({ name: file.name, version });
+          });
+          setBusy({ fraction: 0, label: prefix || 'Starting' });
+          if (!go) return null;
+          r = await importFile(file, file.name, progress, { allowVersion: version });
+        }
+        wasNew = r.ok && !known.has(r.game.id);
+        if (r.ok && wasNew) {
+          known.add(r.game.id);
+          imported++;
+        }
+        return r;
+      },
+    });
     writeMarker(null);
     setBusy(null);
-    if (result.ok) {
+    setResults(lines);
+    if (lines.length === 1 && lines[0]!.status === 'failed') setError(lines[0]!.message);
+    if (imported > 0) {
       await refresh();
       // One-time nudge after the first successful import, only if storage is not already kept.
       if (!readKeepAsked()) {
@@ -102,8 +147,16 @@ export function useLibrary() {
         if (kept === false) setKeepNudge(true);
         else writeKeepAsked();
       }
-    } else setError(result.message);
+    }
   };
+
+  // Leaving the tool while the version prompt is open counts as Cancel, so the queue can finish.
+  useEffect(
+    () => () => {
+      versionResolve.current?.(false);
+    },
+    [],
+  );
 
   const dismissKeep = () => {
     writeKeepAsked();
@@ -264,6 +317,9 @@ export function useLibrary() {
     prompt,
     setPrompt,
     pick,
+    results,
+    versionAsk,
+    answerVersion,
     remove,
     backup,
     pickBackup,

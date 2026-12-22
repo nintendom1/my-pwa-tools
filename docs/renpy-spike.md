@@ -1,6 +1,6 @@
 # Ren'Py web spike (issue #19, Phase 1): recon findings
 
-Status: Phase 1 built (the Ren'Py player tool, `src/tools/renpy-player/`) and verified in Chromium and WebKit; recon sections 1 to 5 below come from the first probes, and the Phase 1 verification results follow them. Everything here was measured with `scripts/renpy/` against Ren'Py 8.6.2 and an original fixture novel. Numbers come from `scripts/renpy/probe-runtime.mjs` (Playwright, scripts only, not Vitest). Test browsers: Chromium 159 (headless shell) and WebKit 27.2 (Playwright build) on a desktop Mac. iPhone Safari and Home Screen mode are **untested**.
+Status: web-export only by decision (desktop distribution zips are not planned). Phase 1 built (the Ren'Py player tool, `src/tools/renpy-player/`) and verified in Chromium and WebKit; recon sections 1 to 5 below come from the first probes, and the Phase 1 verification results follow them. Everything here was measured with `scripts/renpy/` against Ren'Py 8.6.2 and an original fixture novel. Numbers come from `scripts/renpy/probe-runtime.mjs` (Playwright, scripts only, not Vitest). Test browsers: Chromium 159 (headless shell) and WebKit 27.2 (Playwright build) on a desktop Mac. iPhone Safari and Home Screen mode are **untested**.
 
 **Decision gate: passed.** A `Blob` URL built from a file picked in the page feeds the runtime's `gameZipURL` in Chromium and WebKit on the first attempt, no server request for `game.zip`, no isolation headers needed.
 
@@ -234,17 +234,24 @@ Whole-script wall time was about 3 to 4 minutes per browser. No iPhone timing ex
 - **Allowing imports behind a warning is a knowing departure** from issue #19's "do not release unrestricted imports": the owner accepted it for personal games; the tool shows the warning before the first import and says to import only trusted games.
 - What a separate origin would need: its own origin (own subdomain or domain, not a path on `nintendom1.github.io`), the game in an iframe with `sandbox` and no `allow-same-origin` to the app, a `Content-Security-Policy` (for example `default-src 'self' blob:`, `connect-src 'self' blob:`, no inline scripts beyond what the host needs), and, if threads are ever wanted, COOP/COEP headers. Phase 1 proved none of it.
 
+## What the polish work built
+
+- **Library:** cover tiles or images, rename, change cover, sort and grid/list view, play time, storage use.
+- **Play experience:** immersive and fullscreen modes, a leave prompt kept visible over fullscreen, corner controls that stay clear of the safe areas.
+- **Backups:** export and restore of a game's saves as a zip, with checks for other tabs and removed games.
+- **Import:** a styled Import button, drag and drop of zips on desktop, several zips in one go (processed in order, one result line each, one failure never stops the rest). Version policy: 8.6.2 imports; another readable 8.x asks "Try anyway" or Cancel, and an accepted game is stored with `versionWarning` and shows a badge; 7.x and unreadable versions are refused.
+- **Tests:** unit tests cover archive classification, `planImport` (version matrix: same, other 8.x with and without `allowVersion`, 7.x, unreadable), the batch queue (order, per-file result, continues after a failure), saves backups and the session state machine. The UI is only inspected locally with `scripts/renpy/inspect-renpy.ts`.
+
 ## What is left for #19
 
-- Phase 2: desktop distribution ZIPs (currently rejected with a readable message); needs a Ren'Py-version-matched web build step on the user's side or an in-browser repack, plus a decision on the `renpy/` package coming from the SDK.
 - Manual iPhone Safari and Home Screen tests (checklist above); until then the iOS matrix rows are "untested".
-- Proven isolation (a separate origin with the headers above), a version-mismatch policy beyond showing the version (only 8.6.2 was run), and larger-game memory behaviour on a real phone.
+- Proven isolation (a separate origin with the headers above), and larger-game memory behaviour on a real phone.
 
 ## Go / no-go
 
 **Go for keeping Phase 1** (personal use, behind the warning): the four archive shapes import and play in two engines, saves survive a reload, the app recovers from aborts and mid-game reloads without relaunching a crashed game, error cases are readable, existing tools still work offline, and no request left the origin in any case. **No-go for wider release** until the iPhone checklist has been run and the isolation story changes: do not treat a game as untrusted-safe on this origin.
 
-Phase 2 would need: the iPhone results (especially memory on a game larger than The Question and storage eviction), a separate origin with a sandboxed iframe and CSP before any untrusted import, a policy for version mismatch (refuse or warn on `script_version.txt` other than 8.6.2), and a desktop-ZIP path (repack with the engine's `renpy/` package) only if it is wanted.
+Phase 2 would need: the iPhone results (especially memory on a game larger than The Question and storage eviction), a separate origin with a sandboxed iframe and CSP before any untrusted import, and a desktop-ZIP path (repack with the engine's `renpy/` package) only if it is wanted.
 
 ## Open risks (carried over from the recon)
 
