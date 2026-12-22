@@ -1,6 +1,6 @@
 /* Browser script for the game iframe (ES2017, no modules). Imported as raw text by host.ts and
    inlined into the srcdoc; window.__CFG is injected before it runs. */
-/* global window, document, parent, setInterval, XMLHttpRequest, IDBFS, FS, Module, URL */
+/* global window, document, parent, setInterval, XMLHttpRequest, IDBFS, FS, Module, URL, MutationObserver, KeyboardEvent */
 (function () {
   var C = window.__CFG,
     P = function (m) {
@@ -90,6 +90,53 @@
   setInterval(function () {
     P({ type: 'heartbeat' });
   }, 1000);
+  // Real engine progress for the loading screen: the runtime writes its status into these nodes.
+  var lastProg = '';
+  function reportProgress() {
+    var t = document.getElementById('statusTextDiv'),
+      b = document.getElementById('statusProgress');
+    var text = t ? String(t.textContent || '') : '';
+    var v;
+    if (b && b.max > 0 && b.value > 0) v = b.value / b.max;
+    var key = text + '|' + v;
+    if (key === lastProg) return;
+    lastProg = key;
+    P({ type: 'progress', value: v, text: text });
+  }
+  function watchProgress() {
+    var t = document.getElementById('statusTextDiv'),
+      b = document.getElementById('statusProgress');
+    if (!t || !b || !window.MutationObserver) return;
+    var o = new MutationObserver(reportProgress);
+    o.observe(t, { childList: true, characterData: true, subtree: true });
+    o.observe(b, { attributes: true });
+    reportProgress();
+  }
+  // The shell's touch menu button asks for Escape; Ren'Py opens its game menu on it.
+  function pressEscape() {
+    var c = document.getElementById('canvas');
+    var targets = [c, document];
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i];
+      if (!t) continue;
+      ['keydown', 'keyup'].forEach(function (type) {
+        var ev = new KeyboardEvent(type, {
+          key: 'Escape',
+          code: 'Escape',
+          keyCode: 27,
+          which: 27,
+          bubbles: true,
+          cancelable: true,
+        });
+        t.dispatchEvent(ev);
+      });
+      if (c) break; // events on the canvas bubble to the document
+    }
+  }
+  window.addEventListener('message', function (e) {
+    if (e.source === parent && e.data && e.data.type === 'key' && e.data.key === 'Escape')
+      pressEscape();
+  });
   function load(src, cb) {
     var s = document.createElement('script');
     s.src = C.runtime + src;
@@ -125,6 +172,7 @@
     document.getElementById('canvas').addEventListener('webglcontextlost', function () {
       P({ type: 'webglcontextlost' });
     });
+    watchProgress();
     load('renpy.js');
   });
   P({ type: 'ready' });

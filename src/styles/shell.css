@@ -54,6 +54,9 @@
 .shell.pinned > .shell-body > .blur-through > .blur-work > .tool-header > .tool-header-slot {
   display: none;
 }
+.shell.immersive .tool-header {
+  display: none;
+}
 .tool-title {
   flex: 1;
   min-width: 0;

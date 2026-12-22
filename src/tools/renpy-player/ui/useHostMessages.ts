@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { appendLog, beginSession, isFrozen, withPhase } from '../session';
 import type { GameRecord, HostMessage } from '../types';
+import { parseProgress } from './stageView';
 import { readMarker, writeLog, writeMarker } from './persist';
 import type { PlayerShared } from './playerTypes';
 
@@ -13,7 +14,7 @@ export function useHostMessages(
   game: GameRecord,
   frame: { current: HTMLIFrameElement | null },
   onCrashes: (n: number) => void,
-  { live, setStage, setLog }: PlayerShared,
+  { live, setStage, setLog, setProgress, setStarted }: PlayerShared,
 ): () => Promise<void> {
   useEffect(() => {
     let flushed = 0;
@@ -29,7 +30,14 @@ export function useHostMessages(
             flush();
           }
           break;
+        case 'progress': {
+          const p = parseProgress(m);
+          if (p) setProgress(p);
+          break;
+        }
         case 'started':
+          setProgress(null);
+          setStarted(true);
           writeMarker(withPhase(beginSession(readMarker(), game.id, 'running'), 'running'));
           break;
         case 'heartbeat':
@@ -77,7 +85,7 @@ export function useHostMessages(
       window.removeEventListener('pagehide', onVisible);
       clearInterval(tick);
     };
-  }, [game, onCrashes, frame, live, setStage, setLog]);
+  }, [game, onCrashes, frame, live, setStage, setLog, setProgress, setStarted]);
 
   return () =>
     new Promise<void>((resolve) => {

@@ -21,7 +21,7 @@ const errorText = (e: unknown): string =>
 export function useGameSession(
   game: GameRecord,
   attempt: number,
-  { live, setStage, setLog }: PlayerShared,
+  { live, setStage, setLog, setProgress, setStarted }: PlayerShared,
 ): string | null {
   const [html, setHtml] = useState<string | null>(null);
 
@@ -31,6 +31,8 @@ export function useGameSession(
     const release = holdUpdate();
     setStage({ kind: 'preparing' });
     setHtml(null);
+    setProgress(null);
+    setStarted(false);
     live.current.log = [];
     setLog([]);
     writeMarker(
@@ -88,7 +90,7 @@ export function useGameSession(
       urls.forEach((u) => URL.revokeObjectURL(u));
       release();
     };
-  }, [game, attempt, live, setStage, setLog]);
+  }, [game, attempt, live, setStage, setLog, setProgress, setStarted]);
 
   return html;
 }

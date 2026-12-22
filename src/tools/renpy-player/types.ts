@@ -71,7 +71,8 @@ export type HostMessage =
   | { type: 'error'; message: string }
   | { type: 'heartbeat' }
   | { type: 'webglcontextlost' }
-  | { type: 'saved' };
+  | { type: 'saved' }
+  | { type: 'progress'; value?: number; text: string };
 
 /** Messages from the shell to the host page. */
-export type ShellMessage = { type: 'sync' };
+export type ShellMessage = { type: 'sync' } | { type: 'key'; key: 'Escape' };
