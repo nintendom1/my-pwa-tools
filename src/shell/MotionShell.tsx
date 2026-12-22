@@ -14,7 +14,6 @@ import { CLOSED_PX } from '../motion/menuGeometry';
 import { createMenuMotion, type MenuFrame, type MenuMotion } from '../motion/menuMotion';
 import type { MotionTokens } from '../motion/tokens';
 import { useMenuGesture } from '../motion/useMenuGesture';
-import { immersive } from './immersive';
 import { isPending, type Navigator } from './navigation';
 import type { Side } from './strip';
 import { ToolHeader } from './ToolHeader';
@@ -39,6 +38,10 @@ export function MotionShell({
   pinned,
   onPinChange,
   strip = null,
+  onOpenBeside,
+  onClose,
+  immersive = false,
+  secondary = false,
   preview = false,
 }: {
   appName: string;
@@ -58,6 +61,14 @@ export function MotionShell({
   onPinChange: (pinned: boolean) => void;
   /** which side has a strip for the menu button; the header then gives up its space */
   strip?: Side | null;
+  /** offers split view: opens something as the second side, or a new board for null */
+  onOpenBeside?: (id: string | null) => void;
+  /** closes this side of a split */
+  onClose?: () => void;
+  /** the tool fills the screen: no header */
+  immersive?: boolean;
+  /** the second side of a split, so not the page's main content */
+  secondary?: boolean;
   /** embedded demo: no page-level heading, keys or focus stealing */
   preview?: boolean;
 }) {
@@ -83,6 +94,8 @@ export function MotionShell({
   const motion = useRef<MenuMotion | null>(null);
   const cancelEcho = useRef<(() => void) | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** The next thing picked in the menu opens as the second side. */
+  const [picking, setPicking] = useState(false);
   const menuId = useId();
 
   // The motion controller outlives renders, so it reads the latest props through this.
@@ -162,8 +175,20 @@ export function MotionShell({
   // Where focus goes back to if a navigation is abandoned.
   const origin = useRef<HTMLElement | null>(null);
 
+  /** The new side is the one in use now, so focus does not go back to this one's menu button. */
+  const leaveMenuToNewSide = (picked: HTMLElement) => {
+    motion.current?.close();
+    picked.closest('button')?.blur();
+  };
+
   const pick = (id: string, content: HTMLElement) => {
     const fromMenu = glass.current?.contains(content) ?? false;
+    if (picking) {
+      setPicking(false);
+      leaveMenuToNewSide(content);
+      onOpenBeside?.(id);
+      return;
+    }
     origin.current = fromMenu ? menuButton.current : content.closest('button');
     if (id !== nav.state.peek().current?.id) {
       cancelEcho.current?.();
@@ -180,11 +205,18 @@ export function MotionShell({
   const add = (button: HTMLElement) => {
     const fromMenu = glass.current?.contains(button) ?? false;
     origin.current = fromMenu ? menuButton.current : button;
+    if (picking) {
+      setPicking(false);
+      leaveMenuToNewSide(button);
+      onOpenBeside?.(null);
+      return;
+    }
     section?.onAdd();
     if (fromMenu) closeMenu();
   };
 
   useEffect(() => {
+    if (!menuOpen) setPicking(false);
     if (menuOpen) {
       const row =
         glass.current?.querySelector<HTMLElement>('.holo-row[aria-current="page"]') ??
@@ -222,6 +254,8 @@ export function MotionShell({
     if (previous && previous !== current.id) {
       scroller.current?.scrollTo(0, 0);
       heading.current?.focus({ preventScroll: true });
+    } else if (secondary && !previous && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true });
     }
   }, [current?.id]);
 
@@ -240,11 +274,25 @@ export function MotionShell({
     }
   }, [status, current?.id]);
 
+  const splitRow = onOpenBeside && (
+    <div class="menu-split">
+      <button type="button" class="tool-link" onClick={() => setPicking(!picking)}>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d={picking ? 'M5 5l10 10M15 5L5 15' : 'M3 4h14v12H3zM10 4v12'} />
+        </svg>
+        {picking ? 'Cancel' : 'Split view'}
+      </button>
+      <p role="status">{picking && `Open beside ${nameOf(current?.id) ?? appName}`}</p>
+    </div>
+  );
+  /** Nothing can be beside itself. */
+  const taken = picking ? (current?.id ?? null) : null;
+
   const Tool = current?.module;
   return (
     <div
       ref={root}
-      class={`shell${pinned ? ' pinned' : ''}${immersive.value ? ' immersive' : ''}${strip ? ` strip strip-${strip}` : ''}`}
+      class={`shell${pinned ? ' pinned' : ''}${immersive ? ' immersive' : ''}${strip ? ` strip strip-${strip}` : ''}`}
       style={{
         '--header-h': strip ? '0px' : `${tokens.header.heightPx}px`,
         '--button-d': `${tokens.header.buttonDiameterPx}px`,
@@ -257,6 +305,7 @@ export function MotionShell({
     >
       {pinned && (
         <nav class="sidebar" aria-label="Tools">
+          {splitRow}
           <div class="menu-heading">
             <span>Tools</span>
             <button
@@ -268,17 +317,18 @@ export function MotionShell({
               ‹
             </button>
           </div>
-          <HoloRows items={items} currentId={current?.id ?? null} onPick={pick} />
+          <HoloRows items={items} currentId={current?.id ?? null} taken={taken} onPick={pick} />
           {section && (
             <MenuSectionRows
               section={section}
               currentId={current?.id ?? null}
+              taken={taken}
               onPick={pick}
               onAdd={add}
             />
           )}
           <div class="menu-footer">
-            <HoloRows items={footer} currentId={current?.id ?? null} onPick={pick} />
+            <HoloRows items={footer} currentId={current?.id ?? null} taken={taken} onPick={pick} />
           </div>
         </nav>
       )}
@@ -312,12 +362,30 @@ export function MotionShell({
             headingRef={heading}
             level={preview ? 2 : 1}
           />
-          <div ref={scroller} class="shell-main" role={preview ? undefined : 'main'}>
+          <div
+            ref={scroller}
+            class="shell-main"
+            role={preview ? undefined : secondary ? 'region' : 'main'}
+            aria-label={secondary ? nameOf(current?.id) : undefined}
+          >
             {Tool && <Tool key={current.id} />}
           </div>
         </BlurThrough>
       </div>
 
+      {onClose && !immersive && (
+        <button
+          type="button"
+          class="icon-button side-close"
+          aria-label={`Close ${nameOf(current?.id ?? state.target) ?? 'this side'}`}
+          title="Close this side"
+          onClick={onClose}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      )}
       {menuOpen && <div class="menu-dismiss" onClick={closeMenu} />}
       {!pinned && (
         <GlassMenu
@@ -330,8 +398,11 @@ export function MotionShell({
           section={section}
           footer={footer}
           currentId={current?.id ?? null}
+          taken={taken}
+          top={splitRow}
           headingAction={
-            canPin && (
+            canPin &&
+            !onClose && (
               <button
                 type="button"
                 class="text-button"

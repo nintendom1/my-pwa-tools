@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { immersive, setImmersive } from '../../../shell/immersive';
+import type { Pane } from '../../../shell/panes';
 import { readRotateHintDismissed, ROTATE_HINT_KEY, writeRotateHintDismissed } from './persist';
 import { parseProgress, sendEscape } from './stageView';
 
@@ -26,10 +27,13 @@ describe('Escape bridge', () => {
 
 describe('immersive signal', () => {
   it('sets and clears', () => {
-    setImmersive(true);
-    expect(immersive.value).toBe(true);
-    setImmersive(false);
-    expect(immersive.value).toBe(false);
+    const [a, b] = [{} as Pane, {} as Pane];
+    setImmersive(true, a);
+    expect(immersive.value).toBe(a);
+    setImmersive(false, b); // the other side closing its tool changes nothing
+    expect(immersive.value).toBe(a);
+    setImmersive(false, a);
+    expect(immersive.value).toBeNull();
   });
 });
 

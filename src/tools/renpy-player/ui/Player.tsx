@@ -12,6 +12,7 @@ import type { LiveState, Progress, Stage } from './playerTypes';
 import { StageIcon } from './StageIcon';
 import { sendEscape } from './stageView';
 import { unlockVideos } from '../player/videoUnlock';
+import { usePane } from '../../../shell/panes';
 import { useGameSession } from './useGameSession';
 import { usePlayTime } from './usePlayTime';
 import { useHostMessages } from './useHostMessages';
@@ -25,6 +26,8 @@ interface Props {
 }
 
 export function Player({ game, crashes, onCrashes, onBack }: Props) {
+  const pane = usePane();
+  const filling = immersive.value !== null && immersive.value === pane;
   const frame = useRef<HTMLIFrameElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [stage, setStage] = useState<Stage>({ kind: 'preparing' });
@@ -54,21 +57,22 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   // A launching or running game must not be left silently; every other screen releases the guard.
   useEffect(() => {
     if (!live_) return;
-    setLeaveGuard({ beforeLeave: () => syncRef.current() });
+    setLeaveGuard({ owner: pane?.nav, beforeLeave: () => syncRef.current() });
     return () => setLeaveGuard(false);
   }, [live_]);
 
   // Immersive hides the shell header; it ends with the game and on unmount.
   const playing = stage.kind === 'running' || stage.kind === 'preparing';
   useEffect(() => {
-    if (!playing) setImmersive(false);
+    if (!playing) setImmersive(false, pane);
   }, [playing]);
-  useEffect(() => () => setImmersive(false), []);
+  useEffect(() => () => setImmersive(false, pane), []);
 
   // Fullscreen where the browser has it (not iPhone Safari); leaving it by Esc leaves immersive.
   useEffect(() => {
     const onFs = () => {
-      if (!document.fullscreenElement && immersive.value && fsUsed.current) setImmersive(false);
+      if (!document.fullscreenElement && immersive.peek() && fsUsed.current)
+        setImmersive(false, pane);
     };
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
@@ -81,8 +85,8 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
     if (asking && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
   }, [asking]);
   const toggleImmersive = () => {
-    const on = !immersive.value;
-    setImmersive(on);
+    const on = !filling;
+    setImmersive(on, pane);
     const el = stageEl.current;
     if (on && el?.requestFullscreen) {
       fsUsed.current = true;
@@ -154,11 +158,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   }
 
   return (
-    <div
-      ref={stageEl}
-      class={`rp-stage${immersive.value ? ' rp-immersive' : ''}`}
-      data-gesture="capture"
-    >
+    <div ref={stageEl} class={`rp-stage${filling ? ' rp-immersive' : ''}`} data-gesture="capture">
       {html && (
         <iframe
           key={attempt}
@@ -200,12 +200,12 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
         <button
           class="rp-ctl rp-immersive-toggle"
           onClick={toggleImmersive}
-          aria-pressed={immersive.value}
-          aria-label={immersive.value ? 'Show the header' : 'Fill the screen'}
+          aria-pressed={filling}
+          aria-label={filling ? 'Show the header' : 'Fill the screen'}
         >
-          <StageIcon name={immersive.value ? 'shrink' : 'expand'} />
+          <StageIcon name={filling ? 'shrink' : 'expand'} />
         </button>
-        <button class="rp-ctl" onClick={close} aria-label="Close game">
+        <button class="rp-ctl rp-close" onClick={close} aria-label="Close game">
           <StageIcon name="close" />
         </button>
       </div>

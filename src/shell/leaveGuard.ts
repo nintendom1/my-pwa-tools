@@ -8,6 +8,8 @@ export interface LeaveGuard {
   message?: string;
   /** Runs after the owner chooses to leave and before the navigation continues (e.g. save sync). */
   beforeLeave?: () => Promise<void> | void;
+  /** The navigator of the pane the tool is in: only leaving that one asks. */
+  owner?: object;
 }
 
 export interface LeaveRequest {
@@ -35,14 +37,16 @@ export function setLeaveGuard(active: boolean | LeaveGuard): void {
   if (!guard && was) window.removeEventListener('beforeunload', onBeforeUnload);
 }
 
-export const isGuarded = (): boolean => guard !== null;
+/** `owner`: ask about that pane only. */
+export const isGuarded = (owner?: object): boolean =>
+  guard !== null && (!owner || !guard.owner || guard.owner === owner);
 
 /**
  * Resolves true when leaving is fine (no guard, or the owner chose Leave and the tool's
  * `beforeLeave` finished), false when the owner stays or another confirmation is in flight.
  */
-export function confirmLeave(): Promise<boolean> {
-  if (!guard) return Promise.resolve(true);
+export function confirmLeave(owner?: object): Promise<boolean> {
+  if (!guard || !isGuarded(owner)) return Promise.resolve(true);
   if (busy) return Promise.resolve(false);
   busy = true;
   const g = guard;

@@ -3,7 +3,8 @@ import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { session } from '../../account/client';
 import { reducedMotion } from '../../motion/reducedMotion';
-import { boardCard, openCard } from '../../shell/boardRoute';
+import { openCard } from '../../shell/boardRoute';
+import { usePane } from '../../shell/panes';
 import { sweep } from '../images';
 import type { Board, Card, Column } from '../model/types';
 import { columnOf, columnsOf, matches, NONE, type CardFilter } from '../model/view';
@@ -41,7 +42,8 @@ export default function BoardView({ boardUid }: { boardUid: string }) {
   const [settings, setSettings] = useState(false);
   const [naming, setNaming] = useState(() => board?.name === UNNAMED && !offered.has(boardUid));
   const area = useRef<HTMLDivElement>(null);
-  const open = boardCard.value;
+  const pane = usePane()!;
+  const open = pane.card.value;
 
   useEffect(() => {
     if (naming) offered.add(boardUid);
@@ -164,7 +166,7 @@ export default function BoardView({ boardUid }: { boardUid: string }) {
       </div>
 
       {card && (
-        <CardPanel key={card.uid} board={board} card={card} onClose={() => openCard(null)} />
+        <CardPanel key={card.uid} board={board} card={card} onClose={() => openCard(pane, null)} />
       )}
       {open && !card && <Gone wait={session.value === 'in' && !cardOf(open)} />}
       {settings && <BoardSettings board={board} cards={cards} onClose={() => setSettings(false)} />}
@@ -179,11 +181,12 @@ const CATCH_UP_MS = 6000;
  * its way from the server; once it is here, the card opens instead.
  */
 function Gone({ wait }: { wait: boolean }) {
+  const pane = usePane()!;
   useEffect(() => {
     const timer = setTimeout(
       () => {
         refused.value = 'That card is no longer here';
-        openCard(null);
+        openCard(pane, null);
       },
       wait ? CATCH_UP_MS : 0,
     );
@@ -213,6 +216,7 @@ function ColumnView({
   const [adding, setAdding] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const headingId = `column-${column.id}`;
+  const pane = usePane()!;
   return (
     <section class="kb-column" data-column={column.id} aria-labelledby={headingId}>
       <header>
@@ -228,6 +232,7 @@ function ColumnView({
               <Tile
                 key={card.uid}
                 card={card}
+                pane={pane}
                 type={board.types.find((t) => t.id === card.typeId)}
                 category={board.categories.find((c) => c.id === card.categoryId)}
                 comments={commentCounts.value.get(card.uid) ?? 0}

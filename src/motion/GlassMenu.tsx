@@ -42,6 +42,8 @@ export function GlassMenu({
   footer,
   currentId,
   headingAction,
+  taken,
+  top,
   onToggle,
   onClose,
   onPick,
@@ -57,6 +59,10 @@ export function GlassMenu({
   footer?: MenuItem[];
   currentId: string | null;
   headingAction?: ComponentChildren;
+  /** a row that can't be picked right now */
+  taken?: string | null;
+  /** shown above everything else */
+  top?: ComponentChildren;
   onToggle: () => void;
   onClose: () => void;
   onPick: (id: string, content: HTMLElement) => void;
@@ -76,17 +82,24 @@ export function GlassMenu({
         <span class="burger" />
       </button>
       <nav id={id} class="glass-menu" aria-label="Tools">
+        {top}
         <div class="menu-heading">
           <span>Tools</span>
           {headingAction}
         </div>
-        <HoloRows items={items} currentId={currentId} onPick={onPick} />
+        <HoloRows items={items} currentId={currentId} taken={taken} onPick={onPick} />
         {section && onAdd && (
-          <MenuSectionRows section={section} currentId={currentId} onPick={onPick} onAdd={onAdd} />
+          <MenuSectionRows
+            section={section}
+            currentId={currentId}
+            taken={taken}
+            onPick={onPick}
+            onAdd={onAdd}
+          />
         )}
         {footer && (
           <div class="menu-footer">
-            <HoloRows items={footer} currentId={currentId} onPick={onPick} />
+            <HoloRows items={footer} currentId={currentId} taken={taken} onPick={onPick} />
           </div>
         )}
         {/* No visible close button; screen readers on touch still need a way out. */}

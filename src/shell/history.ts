@@ -19,8 +19,16 @@ export interface HistoryHost {
   stamp?: (index: number) => void;
 }
 
-/** `ids` lists the workspaces that exist right now, the fallback first. */
-export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, ids: () => string[]) {
+/**
+ * `nav` is whichever navigator owns the address right now. `ids` lists the workspaces that exist
+ * right now, the fallback first. `show` carries out a request, normally by passing it on.
+ */
+export function bindHistory<M>(
+  nav: () => Navigator<M>,
+  host: HistoryHost,
+  ids: () => string[],
+  show: (id: string) => void = (id) => nav().request(id),
+) {
   /** hash of the entry we added ourselves for the navigation in flight */
   let pushed: string | null = null;
 
@@ -42,10 +50,10 @@ export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, ids: () => 
 
   const sync = () => {
     const hash = host.hash();
-    const current = nav.state.peek().current?.id;
+    const current = nav().state.peek().current?.id;
     const allowed = allowNext;
     allowNext = false;
-    if (!allowed && isGuarded() && current && parseHash(hash, ids()) !== current) {
+    if (!allowed && isGuarded(nav()) && current && parseHash(hash, ids()) !== current) {
       // Back, forward or a hand-edited hash while a tool must not be left silently: undo the move
       // (in place, so no history entry is lost), ask, and follow it only if the owner leaves.
       pushed = null;
@@ -53,7 +61,7 @@ export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, ids: () => 
       const undo = landed === null ? -1 : curIdx - landed;
       if (canTrack() && undo !== 0) host.go!(undo);
       else host.replace(hashFor(current));
-      void confirmLeave().then((leave) => {
+      void confirmLeave(nav()).then((leave) => {
         if (!leave) return;
         if (canTrack() && undo !== 0) {
           allowNext = true;
@@ -71,13 +79,13 @@ export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, ids: () => 
     const id = parseHash(hash, ids());
     // A board that is gone gives up its address; if it comes back, opening it must change the hash.
     if (parseBoardHash(hash) && id === ids()[0]) host.replace(hashFor(id));
-    nav.request(id);
+    show(id);
   };
   host.onChange(sync);
 
   const cancel = () => {
-    const committed = nav.state.peek().current?.id;
-    if (!nav.cancel() || !committed) return;
+    const committed = nav().state.peek().current?.id;
+    if (!nav().cancel() || !committed) return;
     if (pushed !== null && host.hash() === pushed) {
       pushed = null;
       host.back();
@@ -102,7 +110,7 @@ export function bindHistory<M>(nav: Navigator<M>, host: HistoryHost, ids: () => 
     },
     /** `confirmed`: the owner already chose Leave for this change, so the guard must not ask again. */
     navigate(id: string, confirmed = false) {
-      const s = nav.state.peek();
+      const s = nav().state.peek();
       const hash = hashFor(id);
       if (isPending(s.status)) {
         if (id === s.current?.id) return cancel();

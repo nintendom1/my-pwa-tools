@@ -1,6 +1,7 @@
 /** Small pieces shared by the board, the card panel and the board settings. */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { isSplit } from '../../shell/panes';
 import { holdUpdate } from '../../shell/sw';
 import type { Author, LabelColor } from '../model/types';
 import { refused, save as saveBoards } from '../store';
@@ -319,17 +320,20 @@ export function Sheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pressedOutside = useRef(false);
+  const beside = isSplit.value;
   useHold();
   useLayoutEffect(() => {
     const el = dialog.current!;
-    el.showModal();
+    // In split view it covers its own side only, and the other side stays usable.
+    if (beside) el.show();
+    else el.showModal();
     // Moves must not reach the shell: its swipe would open the menu behind this. The start and end
     // still do, because the shell drops clicks that it didn't see begin as a tap.
     const keep = (e: Event) => e.stopPropagation();
     el.addEventListener('touchmove', keep, { passive: true });
     el.addEventListener('pointermove', keep);
     return () => el.close(); // gives the focus back to what had it before
-  }, []);
+  }, [beside]);
   return (
     <dialog
       ref={dialog}
@@ -338,6 +342,11 @@ export function Sheet({
       onCancel={(e) => {
         e.preventDefault();
         onClose();
+      }}
+      // Without a modal, Escape is ours to handle. A picture shown on top has its own.
+      onKeyDown={(e) => {
+        const from = (e.target as Element).closest('dialog');
+        if (e.key === 'Escape' && beside && from === dialog.current) onClose();
       }}
       // Selecting text and letting go outside must not close it, so both ends count.
       onPointerDown={(e) => (pressedOutside.current = e.target === dialog.current)}

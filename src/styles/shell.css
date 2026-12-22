@@ -1,3 +1,95 @@
+/* Split view (src/shell/panes.ts): one pane, or two with a divider at `--at`. */
+.panes {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+.pane {
+  position: absolute;
+  inset: 0;
+}
+/* A side that doesn't touch an edge of the screen has no safe area there. */
+.split-row > .pane[data-side='first']:not(.fills) {
+  --safe-r: 0px;
+  right: calc(100% - var(--at));
+}
+.split-row > .pane[data-side='second']:not(.fills) {
+  --safe-l: 0px;
+  left: var(--at);
+}
+.split-column > .pane[data-side='first']:not(.fills) {
+  --safe-b: 0px;
+  bottom: calc(100% - var(--at));
+}
+.split-column > .pane[data-side='second']:not(.fills) {
+  --safe-t: 0px;
+  top: var(--at);
+}
+.split:has(> .pane.fills) > :not(.fills) {
+  visibility: hidden;
+}
+.split[data-closing='first'] > .pane[data-side='first'],
+.split[data-closing='second'] > .pane[data-side='second'] {
+  opacity: 0.35;
+}
+.split > .pane[data-active='false'] .tool-title {
+  color: var(--muted);
+}
+.divider {
+  position: absolute;
+  z-index: 50;
+  touch-action: none;
+}
+/* The line, and the handle on it. */
+.divider::before,
+.divider::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--border);
+}
+.divider::after {
+  border: 1px solid var(--bg);
+  border-radius: 4px;
+  background: var(--muted);
+}
+.divider:focus-visible {
+  outline: none;
+}
+.divider:focus-visible::after,
+.divider:active::after {
+  background: var(--accent);
+}
+.split-row > .divider {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--at) - 10px);
+  width: 20px;
+  cursor: col-resize;
+}
+.split-row > .divider::before {
+  width: 1px;
+}
+.split-row > .divider::after {
+  width: 7px;
+  height: 48px;
+}
+.split-column > .divider {
+  top: calc(var(--at) - 10px);
+  right: 0;
+  left: 0;
+  height: 20px;
+  cursor: row-resize;
+}
+.split-column > .divider::before {
+  height: 1px;
+}
+.split-column > .divider::after {
+  width: 48px;
+  height: 7px;
+}
+
 /* App shell. Sizes come from motion tokens, set as variables on .shell. */
 .shell {
   position: relative;
@@ -97,6 +189,11 @@
    upright, and one of its ends in landscape. */
 .shell.strip {
   --strip-top: calc(50% - 110px);
+  /* where the tool's own buttons can start */
+  --strip-next: calc(var(--strip-top) + 52px);
+}
+.split .shell.strip:not(.immersive) {
+  --strip-next: calc(var(--strip-top) + 104px);
 }
 .shell.strip > .shell-body > .blur-through > .blur-work > .tool-header {
   position: absolute;
@@ -141,6 +238,39 @@
   border-radius: calc(var(--button-d) / 2);
   background: var(--surface);
   touch-action: none;
+}
+.side-close {
+  position: absolute;
+  z-index: 28;
+  top: calc(var(--safe-t) + (var(--header-h) - 44px) / 2);
+  right: calc(var(--safe-r) + 8px);
+}
+.split .tool-header {
+  padding-right: calc(var(--safe-r) + 56px);
+}
+.shell.strip > .side-close {
+  top: calc(var(--strip-top) + 52px);
+  right: 20px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--fg);
+}
+.shell.strip-left > .side-close {
+  right: auto;
+  left: 20px;
+}
+.side-close svg,
+.menu-split svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .glass.expanded {
   background: var(--glass);
@@ -225,6 +355,28 @@
   z-index: 29;
 }
 
+.menu-split {
+  flex: none;
+}
+.menu-split .tool-link {
+  gap: 12px;
+}
+.menu-split svg {
+  flex: none;
+  margin: 0;
+}
+.menu-split p {
+  margin: 0;
+  padding: 0 12px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
+}
+.tool-link:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .menu-heading {
   display: flex;
   align-items: center;
