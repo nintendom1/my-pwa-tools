@@ -27,6 +27,15 @@ export default function RenpyPlayer() {
   const extras = useExtras('renpy-player', recheck);
   useEffect(recheck, [recheck, extras.missing]);
 
+  // A prompt can appear while the page is scrolled to a card menu: bring it into view.
+  const promptOpen = lib.keepNudge || !!lib.restoring;
+  useEffect(() => {
+    if (promptOpen)
+      document
+        .querySelector('[data-rp-panel]')
+        ?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }, [promptOpen]);
+
   if (playing)
     return (
       <Player
@@ -114,7 +123,7 @@ export default function RenpyPlayer() {
         </p>
       )}
       {lib.keepNudge && (
-        <div class="rp-panel" role="status">
+        <div class="rp-panel" role="status" data-rp-panel>
           <p>
             Your games and saves live in this browser. Ask it to keep them so they are not cleared
             when space runs low.
@@ -133,7 +142,7 @@ export default function RenpyPlayer() {
         </div>
       )}
       {lib.restoring && (
-        <div class="rp-panel rp-warn" role="alertdialog" aria-label="Restore saves">
+        <div class="rp-panel rp-warn" role="alertdialog" aria-label="Restore saves" data-rp-panel>
           <p>
             Replace saves of "{displayName(lib.restoring.game)}" with the backup from{' '}
             {new Date(lib.restoring.manifest.exportedAt).toLocaleString()}? Saves with the same

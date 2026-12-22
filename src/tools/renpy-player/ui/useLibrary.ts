@@ -6,6 +6,8 @@ import {
   cleanOrphans,
   deleteGame,
   exportSaves,
+  gameIsFree,
+  getGame,
   restoreSaves,
   savesSize,
   listGames,
@@ -54,6 +56,7 @@ export function useLibrary() {
   } | null>(null);
   const [keepNudge, setKeepNudge] = useState(false);
   const [saveSizes, setSaveSizes] = useState<Record<string, number>>({});
+  const [savesRev, setSavesRev] = useState(0);
   const [prompt, setPrompt] = useState<StartupPrompt>(() => startupPrompt(readMarker()));
 
   const [prefs, setPrefsState] = useState<ViewPrefs>(readView);
@@ -116,7 +119,12 @@ export function useLibrary() {
     return () => {
       gone = true;
     };
-  }, [games, busy]);
+  }, [games, savesRev]);
+
+  // A restore panel for a game that has since been removed has nothing to restore into.
+  useEffect(() => {
+    if (restoring && !games.some((g) => g.id === restoring.game.id)) setRestoring(null);
+  }, [games, restoring]);
 
   const backup = async (g: GameRecord) => {
     if (busy) return;
@@ -124,6 +132,8 @@ export function useLibrary() {
     setNotice(null);
     setBusy({ fraction: 0, label: 'Backing up saves' });
     try {
+      if (!(await gameIsFree(g.id)))
+        return setError('This game is open in another tab or window. Close it and try again.');
       const { entries } = await exportSaves(g.id);
       if (!entries.some((e) => e.contents)) return setError('This game has no saves to back up.');
       const blob = buildBackup(
@@ -140,8 +150,11 @@ export function useLibrary() {
       const a = document.createElement('a');
       a.href = url;
       a.download = backupFileName(g.title ?? g.name);
+      a.hidden = true;
+      document.body.appendChild(a);
       a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 120_000);
       setNotice(`Saved a backup of the saves of "${g.title ?? g.name}".`);
     } catch {
       setError('The saves could not be read. Close other tabs using this app and try again.');
@@ -170,7 +183,12 @@ export function useLibrary() {
     if (!r || busy) return;
     setBusy({ fraction: 0, label: 'Restoring saves' });
     try {
+      if (!(await getGame(r.game.id)))
+        return setError('This game was removed, so its saves were not restored.');
+      if (!(await gameIsFree(r.game.id)))
+        return setError('This game is open in another tab or window. Close it and try again.');
       await restoreSaves(r.game.id, r.entries);
+      setSavesRev((n) => n + 1);
       setNotice(`Restored the saves of "${r.game.title ?? r.game.name}".`);
     } catch (e) {
       setError(

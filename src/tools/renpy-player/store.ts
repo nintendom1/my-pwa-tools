@@ -358,7 +358,18 @@ export async function restoreSaves(id: string, entries: SaveEntry[]): Promise<vo
     const tx = db.transaction(IDBFS_STORE, 'readwrite');
     const store = tx.objectStore(IDBFS_STORE);
     const finished = done(tx);
-    for (const e of entries)
+    // IDBFS creates folders in order, so every parent folder must have an entry of its own.
+    const have = new Set(entries.map((e) => e.path));
+    const folders: SaveEntry[] = [];
+    for (const e of entries) {
+      let d = e.path.slice(0, e.path.lastIndexOf('/'));
+      while (d.length > SAVE_ROOT.length && !have.has(d)) {
+        have.add(d);
+        folders.push({ path: d, mode: 0o40755, timestamp: Date.now() });
+        d = d.slice(0, d.lastIndexOf('/'));
+      }
+    }
+    for (const e of [...folders, ...entries])
       store.put(
         {
           timestamp: new Date(e.timestamp),
@@ -383,13 +394,76 @@ const reqP = <T>(r: IDBRequest): Promise<T> =>
     r.onerror = () => reject(r.error);
   });
 
-/** Total bytes of a game's saves (0 when there are none). */
+/** Total bytes of a game's saves (0 when there are none); reads one save at a time. */
 export async function savesSize(id: string): Promise<number> {
   try {
-    return (await exportSaves(id)).entries.reduce((n, e) => n + (e.contents?.length ?? 0), 0);
+    const db = await openSaveDb(id, false);
+    if (!db) return 0;
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        let n = 0;
+        const req = db.transaction(IDBFS_STORE, 'readonly').objectStore(IDBFS_STORE).openCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (!c) return resolve(n);
+          const v = c.value as { contents?: Uint8Array | ArrayBuffer };
+          n += v.contents ? (v.contents as { byteLength: number }).byteLength : 0;
+          c.continue();
+        };
+        req.onerror = () => reject(req.error);
+      });
+    } finally {
+      db.close();
+    }
   } catch {
     return 0;
   }
+}
+
+// "This game is running in some tab": a running game stamps its id in one localStorage entry every
+// second; another tab treats a stamp younger than STALE_MS as in use. (Web Locks were tried: they
+// stall navigation in some WebKit builds.)
+export const OPEN_KEY = 'renpy-player/open';
+const BEAT_MS = 1000;
+const STALE_MS = 3500;
+
+function readOpen(): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '{}') as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeOpen(id: string, on: boolean): void {
+  try {
+    const now = Date.now();
+    const map = Object.fromEntries(
+      Object.entries(readOpen()).filter(([k, t]) => k !== id && now - Number(t) < STALE_MS * 4),
+    );
+    if (on) map[id] = now;
+    if (Object.keys(map).length) localStorage.setItem(OPEN_KEY, JSON.stringify(map));
+    else localStorage.removeItem(OPEN_KEY);
+  } catch {
+    /* storage unavailable: the check then always says free */
+  }
+}
+
+/** Marks a game as running in this tab until the returned function is called. */
+export function holdGameLock(id: string): () => void {
+  writeOpen(id, true);
+  const timer = setInterval(() => writeOpen(id, true), BEAT_MS);
+  return () => {
+    clearInterval(timer);
+    writeOpen(id, false);
+  };
+}
+
+/** False when another tab or window is running this game. */
+export async function gameIsFree(id: string): Promise<boolean> {
+  const t = readOpen()[id];
+  return typeof t !== 'number' || Date.now() - t > STALE_MS;
 }
 
 /** True once the save database is deleted; false when blocked by another tab or on error. */
