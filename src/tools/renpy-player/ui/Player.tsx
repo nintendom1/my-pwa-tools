@@ -9,6 +9,7 @@ import { readLog, readRotateHintDismissed, writeMarker, writeRotateHintDismissed
 import { Cover } from './Library';
 import type { LiveState, Progress, Stage } from './playerTypes';
 import { sendEscape } from './stageView';
+import { unlockVideos } from '../player/videoUnlock';
 import { useGameSession } from './useGameSession';
 import { usePlayTime } from './usePlayTime';
 import { useHostMessages } from './useHostMessages';
@@ -36,6 +37,11 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   const [hintGone, setHintGone] = useState(readRotateHintDismissed);
   const stageEl = useRef<HTMLDivElement>(null);
   const shared = { live, setStage, setLog, setProgress, setStarted };
+
+  const restart = () => {
+    unlockVideos();
+    setAttempt((n) => n + 1);
+  };
 
   const html = useGameSession(game, attempt, shared);
   const syncSaves = useHostMessages(game, frame, onCrashes, shared);
@@ -126,7 +132,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
         <p>{stage.message}</p>
         {stage.offline && <ExtrasPrompt extras={extras} />}
         <div class="rp-row">
-          <button onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          <button onClick={restart}>Try again</button>
           <button onClick={onClose}>Back to list</button>
         </div>
       </div>
@@ -141,9 +147,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
           <p>It has stopped twice in a row. It is probably too large for this device.</p>
         )}
         <div class="rp-row">
-          <button onClick={() => setAttempt((n) => n + 1)}>
-            {stage.clean ? 'Play again' : 'Retry'}
-          </button>
+          <button onClick={restart}>{stage.clean ? 'Play again' : 'Retry'}</button>
           <button onClick={onClose}>Back to list</button>
         </div>
         {lines.length > 0 && (
@@ -235,7 +239,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
       {stage.kind === 'running' && stage.webgl && (
         <div class="rp-banner" role="alert">
           <span>The graphics were lost.</span>
-          <button onClick={() => setAttempt((n) => n + 1)}>Reload game</button>
+          <button onClick={restart}>Reload game</button>
         </div>
       )}
     </div>

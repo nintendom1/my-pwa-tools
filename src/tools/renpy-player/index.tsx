@@ -6,6 +6,7 @@ import { PINNED_VERSION } from './import/detect';
 import { Library } from './ui/Library';
 import { RemoveDialog } from './ui/RemoveDialog';
 import { checkRuntime, type RuntimeStatus } from './player/host';
+import { unlockVideos } from './player/videoUnlock';
 import { Player } from './ui/Player';
 import { readAck, writeAck } from './ui/persist';
 import { requestPersist } from '../../shell/offline/probes';
@@ -94,6 +95,7 @@ export default function RenpyPlayer() {
                 onClick={() => {
                   setCrashes(prompt.crashes);
                   setPrompt({ kind: 'none' });
+                  unlockVideos();
                   setPlaying(gone);
                 }}
               >
@@ -191,6 +193,7 @@ export default function RenpyPlayer() {
           results={lib.results}
           onPlay={(g) => {
             setCrashes(0);
+            unlockVideos();
             setPlaying(g);
           }}
           onDelete={setRemoving}

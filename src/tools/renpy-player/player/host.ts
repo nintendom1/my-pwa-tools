@@ -34,6 +34,19 @@ export function buildHostHtml(config: HostConfig): string {
 <script>window.__CFG=${json};</script><script>${HOST_SCRIPT.trim()}</script></body></html>`;
 }
 
+const VIDEO_TYPES: Record<string, string> = {
+  webm: 'video/webm',
+  mkv: 'video/webm',
+  mp4: 'video/mp4',
+  ogv: 'video/ogg',
+};
+
+/** Stored files have no media type; <video> needs one (no bytes are copied). */
+export function withVideoType(path: string, blob: Blob): Blob {
+  const type = VIDEO_TYPES[path.split('.').pop()!.toLowerCase()];
+  return type ? blob.slice(0, blob.size, type) : blob;
+}
+
 export type RuntimeStatus = 'ok' | 'offline' | 'missing';
 
 async function runtimeFullyCached(): Promise<boolean> {
