@@ -36,7 +36,7 @@ export function RemoveDialog({ game, onCancel, onRemove }: Props) {
     >
       {game && (
         <>
-          <h2 id="rp-rm-title">Remove "{game.name}" from this app?</h2>
+          <h2 id="rp-rm-title">Remove "{game.title ?? game.name}" from this app?</h2>
           <p>
             This removes the copy of the game that this app stored on your device (about{' '}
             {formatSize(game.size)}). The .zip file you imported it from is not touched; you can

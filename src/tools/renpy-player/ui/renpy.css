@@ -90,21 +90,115 @@
 .rp-progress progress {
   width: 100%;
 }
+.rp-lib {
+  container: rp-lib / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rp-gap);
+}
+.rp-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.rp-bar {
+  justify-content: space-between;
+}
+.rp-sort {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rp-sort select,
+.rp-rename input {
+  min-height: 44px;
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 10px;
+}
+.rp-seg {
+  display: flex;
+}
+.rp-seg button {
+  border-radius: 0;
+}
+.rp-seg button:first-child {
+  border-radius: 10px 0 0 10px;
+}
+.rp-seg button:last-child {
+  border-radius: 0 10px 10px 0;
+  border-left: 0;
+}
+.rp .rp-seg button[aria-pressed='true'] {
+  background: var(--border);
+  font-weight: 600;
+}
 .rp-games {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.rp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
+  gap: 12px;
+}
+.rp-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 .rp-game {
+  position: relative;
   display: flex;
   gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
+}
+.rp-grid .rp-game {
+  flex-direction: column;
+  gap: 0;
+}
+.rp-list .rp-game {
+  align-items: center;
+  padding: 6px;
+}
+.rp .rp-play {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+}
+.rp-grid .rp-play {
+  width: 100%;
+  border-radius: 10px 10px 0 0;
+}
+.rp-list .rp-play {
+  flex: none;
+  width: 72px;
+  height: 54px;
+  min-width: 44px;
+  border-radius: 8px;
+}
+.rp-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  height: 100%;
+  object-fit: cover;
+}
+.rp-tile {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 1.6em;
+  font-weight: 700;
 }
 .rp-meta {
   flex: 1 1 auto;
@@ -113,9 +207,62 @@
   flex-direction: column;
   overflow-wrap: anywhere;
 }
-.rp-meta span {
+.rp-grid .rp-meta {
+  padding: 8px 52px 8px 10px;
+}
+.rp-meta .rp-sub {
   color: var(--muted);
   font-size: 0.85em;
+}
+.rp-rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rp-rename input {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.rp-menu-wrap {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.rp-list .rp-menu-wrap {
+  position: relative;
+  flex: none;
+}
+.rp-menu {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.rp-list .rp-menu {
+  bottom: auto;
+  top: 100%;
+}
+.rp .rp-menu button {
+  border: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+@container rp-lib (max-width: 360px) {
+  .rp-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rp-list .rp-play {
+    width: 56px;
+    height: 44px;
+  }
 }
 .rp-stage {
   position: relative;

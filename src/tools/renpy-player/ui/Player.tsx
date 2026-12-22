@@ -7,6 +7,7 @@ import type { GameRecord } from '../types';
 import { readLog, writeMarker } from './persist';
 import type { LiveState, Stage } from './playerTypes';
 import { useGameSession } from './useGameSession';
+import { usePlayTime } from './usePlayTime';
 import { useHostMessages } from './useHostMessages';
 
 interface Props {
@@ -28,6 +29,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   live.current.crashes = crashes;
   const shared = { live, setStage, setLog };
 
+  const flushTime = usePlayTime(game);
   const html = useGameSession(game, attempt, shared);
   const syncSaves = useHostMessages(game, frame, onCrashes, shared);
   const live_ = stage.kind === 'running' || stage.kind === 'preparing';
@@ -52,7 +54,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   const onClose = () => {
     writeMarker(null);
     onCrashes(0);
-    onBack();
+    void flushTime().then(onBack);
   };
 
   const copy = async () => {
@@ -110,14 +112,14 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
           key={attempt}
           ref={frame}
           class="rp-frame"
-          title={game.name}
+          title={game.title ?? game.name}
           srcdoc={html}
           allow="autoplay; fullscreen; gamepad"
           onLoad={() => frame.current?.contentWindow?.focus()}
         />
       )}
       <div class="rp-edge" aria-hidden="true" />
-      {stage.kind === 'preparing' && <p class="rp-status">Starting {game.name}…</p>}
+      {stage.kind === 'preparing' && <p class="rp-status">Starting {game.title ?? game.name}…</p>}
       <button class="rp-close" onClick={close} aria-label="Close game">
         ✕
       </button>

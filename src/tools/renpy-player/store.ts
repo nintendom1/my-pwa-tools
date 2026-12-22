@@ -79,6 +79,60 @@ export const listGames = async (): Promise<GameRecord[]> => {
 
 export const getGame = (id: string): Promise<GameRecord | undefined> => get<GameRecord>(REC + id);
 
+/** Merges `patch` into the stored record; no-op when the game is gone. */
+export async function updateGame(
+  id: string,
+  patch: Partial<Omit<GameRecord, 'id'>>,
+): Promise<GameRecord | undefined> {
+  const rec = await get<GameRecord>(REC + id);
+  if (!rec) return undefined;
+  const next = { ...rec, ...patch };
+  await set(REC + id, next);
+  return next;
+}
+
+// Covers sit beside the payload: OPFS renpy-player/<id>/cover, IDB renpy-player/blob/<id>/cover.
+// Both live under the payload's own folder and key prefix, so removeFiles, removePayload and
+// cleanOrphans remove them with it, and a cover without a record is an orphan like any payload.
+const coverKey = (id: string) => `${BLOB}${id}/cover`;
+
+export async function saveCover(id: string, blob: Blob): Promise<void> {
+  if (opfsOk()) {
+    try {
+      const dir = await (await root(false)).getDirectoryHandle(id);
+      await writeOpfsFile(dir, 'cover', blob);
+      await del(coverKey(id));
+      return;
+    } catch {
+      /* no OPFS folder for this game: use IndexedDB */
+    }
+  }
+  await putBlob(coverKey(id), blob);
+}
+
+export async function loadCover(id: string): Promise<Blob | undefined> {
+  if (opfsOk()) {
+    try {
+      const dir = await (await root(false)).getDirectoryHandle(id);
+      return await (await dir.getFileHandle('cover')).getFile();
+    } catch {
+      /* not in OPFS */
+    }
+  }
+  return getBlob(coverKey(id));
+}
+
+export async function removeCover(id: string): Promise<void> {
+  if (opfsOk()) {
+    try {
+      await (await (await root(false)).getDirectoryHandle(id)).removeEntry('cover');
+    } catch {
+      /* none */
+    }
+  }
+  await del(coverKey(id));
+}
+
 async function writeOpfsFile(dir: FileSystemDirectoryHandle, name: string, data: Blob) {
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
   try {
