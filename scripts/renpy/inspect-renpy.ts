@@ -671,6 +671,36 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
       });
     }
 
+    // 3b. Remove: the game leaves the list and nothing is kept (also where OPFS is unusable and
+    // the game lives in IndexedDB, as in Playwright's WebKit).
+    await check(b, 'remove: the game leaves the list and stays gone after a reload', async () => {
+      const c = await newContext(browser);
+      try {
+        const p = await c.newPage();
+        await open(p);
+        await importFile(p, files['fixture-inzip']);
+        await p
+          .getByRole('button', { name: /^Play( |$)/ })
+          .first()
+          .waitFor({ timeout: 90000 });
+        await p.getByRole('button', { name: /^Actions for/ }).click();
+        await p.getByRole('menuitem', { name: /^Remove/ }).click();
+        await p
+          .locator('[aria-labelledby="rp-rm-title"]')
+          .getByRole('button', { name: 'Remove', exact: true })
+          .click();
+        await p.waitForFunction(() => document.querySelectorAll('.rp-game').length === 0, null, {
+          timeout: 15000,
+        });
+        if (await p.locator('.rp-error').count())
+          throw new Error(await p.locator('.rp-error').innerText());
+        await p.reload();
+        await p.getByText('No games yet.').waitFor({ timeout: 15000 });
+      } finally {
+        await c.close();
+      }
+    });
+
     // 4. Reload in the middle of an import.
     await check(b, 'reload mid-import: no half-imported game', async () => {
       const c = await newContext(browser);

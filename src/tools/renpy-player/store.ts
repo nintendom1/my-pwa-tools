@@ -243,10 +243,24 @@ async function opfsGone(id: string): Promise<boolean> {
   }
 }
 
-/** Removes the stored files and confirms they are gone; only a missing entry is ignored. */
+/** False where OPFS exists but cannot be opened at all (private browsing, some WebKit builds). */
+async function opfsUsable(): Promise<boolean> {
+  if (!opfsOk()) return false;
+  try {
+    await navigator.storage.getDirectory();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes the stored files and confirms they are gone; only a missing entry is ignored. Where OPFS
+ * cannot be opened nothing was ever written there (imports fell back to IndexedDB), so it is skipped.
+ */
 async function removeFiles(id: string): Promise<boolean> {
   try {
-    if (opfsOk()) {
+    if (await opfsUsable()) {
       try {
         await (await root(false)).removeEntry(id, { recursive: true });
       } catch (e) {
