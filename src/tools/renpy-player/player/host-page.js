@@ -34,6 +34,52 @@
   window.fetch = function (i, o) {
     return fe.call(this, typeof i === 'string' ? redirect(i) : i, o);
   };
+  // Videos do not go through XHR: the engine builds `new URL('./game/x.webm', window.location)`, and
+  // this page's location is about:srcdoc, which cannot be a base. Resolve against the real base and
+  // hand out the stored file instead.
+  window.URL = new Proxy(window.URL, {
+    construct: function (Target, args) {
+      if (args.length > 1 && /^about:/.test(String(args[1])))
+        args = [redirect(args[0]), document.baseURI];
+      return Reflect.construct(Target, args);
+    },
+  });
+  // Safari starts a video by itself only if the element was prepared during a tap (videoUnlock.ts).
+  // The first ones come from the app page and must stay there; later taps in the game add more,
+  // because the engine throws its video elements away when a movie ends.
+  var shellVideos = [];
+  try {
+    shellVideos = parent.__renpyVideos || [];
+  } catch (e) {
+    void e; // ignored on purpose
+  }
+  var ownVideos = [];
+  var createElement = document.createElement;
+  document.createElement = function (name) {
+    if (String(name).toLowerCase() === 'video') {
+      var v = ownVideos.shift() || shellVideos.shift();
+      if (v) return v;
+    }
+    return createElement.apply(document, arguments);
+  };
+  function topUpVideos(e) {
+    if (!e.isTrusted) return;
+    while (ownVideos.length < 4) {
+      var v = createElement.call(document, 'video');
+      v.playsInline = true;
+      v.load();
+      ownVideos.push(v);
+    }
+  }
+  ['mouseup', 'touchend', 'click', 'keydown'].forEach(function (type) {
+    window.addEventListener(type, topUpVideos, { capture: true, passive: true });
+  });
+  var append = document.body.appendChild;
+  document.body.appendChild = function (node) {
+    // Already in the app page: moving it here would lock it again.
+    if (node && node.ownerDocument !== document && node.isConnected) return node;
+    return append.call(this, node);
+  };
   var syncing = false;
   function sync() {
     try {

@@ -3,7 +3,8 @@ import { holdUpdate } from '../../../shell/sw';
 import { beginSession } from '../session';
 import { holdGameLock, loadPayload, StoreError } from '../store';
 import type { GameRecord } from '../types';
-import { buildHostHtml, checkRuntime, runtimeBase } from '../player/host';
+import { buildHostHtml, checkRuntime, runtimeBase, withVideoType } from '../player/host';
+import { lendVideos } from '../player/videoUnlock';
 import { readMarker, writeMarker } from './persist';
 import type { PlayerShared } from './playerTypes';
 
@@ -30,6 +31,7 @@ export function useGameSession(
     const urls: string[] = [];
     const release = holdUpdate();
     const unlock = holdGameLock(game.id);
+    const returnVideos = lendVideos();
     setStage({ kind: 'preparing' });
     setHtml(null);
     setProgress(null);
@@ -68,7 +70,7 @@ export function useGameSession(
           return u;
         };
         const remote: Record<string, string> = {};
-        game.remoteFiles.forEach((p, i) => (remote[p] = mk(payload.remote[i]!)));
+        game.remoteFiles.forEach((p, i) => (remote[p] = mk(withVideoType(p, payload.remote[i]!))));
         live.current.lastBeat = Date.now();
         setHtml(
           buildHostHtml({
@@ -89,6 +91,7 @@ export function useGameSession(
       cancelled = true;
       writeMarker(null);
       urls.forEach((u) => URL.revokeObjectURL(u));
+      returnVideos();
       release();
       unlock();
     };
