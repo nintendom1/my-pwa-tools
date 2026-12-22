@@ -1,7 +1,7 @@
 // Game storage: OPFS (renpy-player/<id>/) with an IndexedDB (idb-keyval) fallback. The record is
 // written last, so a payload without a record is an orphan from an interrupted import and is
 // removed on start. Ids are content hashes of game.zip.
-import { del, get, getMany, keys, set } from 'idb-keyval';
+import { del, get, getMany, keys, set, update } from 'idb-keyval';
 import type { GameRecord } from './types';
 
 export const OPFS_DIR = 'renpy-player';
@@ -78,6 +78,60 @@ export const listGames = async (): Promise<GameRecord[]> => {
 };
 
 export const getGame = (id: string): Promise<GameRecord | undefined> => get<GameRecord>(REC + id);
+
+/** Merges `patch` into the stored record; no-op when the game is gone. */
+export async function updateGame(
+  id: string,
+  patch: Partial<Omit<GameRecord, 'id'>>,
+): Promise<GameRecord | undefined> {
+  let next: GameRecord | undefined;
+  // One transaction: nothing can slip in between the read and the write, and a removed game is
+  // never brought back as a record without files.
+  await update<GameRecord | undefined>(REC + id, (rec) => (next = rec && { ...rec, ...patch }));
+  return next;
+}
+
+// Covers sit beside the payload: OPFS renpy-player/<id>/cover, IDB renpy-player/blob/<id>/cover.
+// Both live under the payload's own folder and key prefix, so removeFiles, removePayload and
+// cleanOrphans remove them with it, and a cover without a record is an orphan like any payload.
+const coverKey = (id: string) => `${BLOB}${id}/cover`;
+
+export async function saveCover(id: string, blob: Blob): Promise<void> {
+  if (opfsOk()) {
+    try {
+      const dir = await (await root(false)).getDirectoryHandle(id);
+      await writeOpfsFile(dir, 'cover', blob);
+      await del(coverKey(id));
+      return;
+    } catch {
+      /* no OPFS folder for this game: use IndexedDB */
+    }
+  }
+  await putBlob(coverKey(id), blob);
+}
+
+export async function loadCover(id: string): Promise<Blob | undefined> {
+  if (opfsOk()) {
+    try {
+      const dir = await (await root(false)).getDirectoryHandle(id);
+      return await (await dir.getFileHandle('cover')).getFile();
+    } catch {
+      /* not in OPFS */
+    }
+  }
+  return getBlob(coverKey(id));
+}
+
+export async function removeCover(id: string): Promise<void> {
+  if (opfsOk()) {
+    try {
+      await (await (await root(false)).getDirectoryHandle(id)).removeEntry('cover');
+    } catch {
+      /* none */
+    }
+  }
+  await del(coverKey(id));
+}
 
 async function writeOpfsFile(dir: FileSystemDirectoryHandle, name: string, data: Blob) {
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
@@ -189,10 +243,24 @@ async function opfsGone(id: string): Promise<boolean> {
   }
 }
 
-/** Removes the stored files and confirms they are gone; only a missing entry is ignored. */
+/** False where OPFS exists but cannot be opened at all (private browsing, some WebKit builds). */
+async function opfsUsable(): Promise<boolean> {
+  if (!opfsOk()) return false;
+  try {
+    await navigator.storage.getDirectory();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes the stored files and confirms they are gone; only a missing entry is ignored. Where OPFS
+ * cannot be opened nothing was ever written there (imports fell back to IndexedDB), so it is skipped.
+ */
 async function removeFiles(id: string): Promise<boolean> {
   try {
-    if (opfsOk()) {
+    if (await opfsUsable()) {
       try {
         await (await root(false)).removeEntry(id, { recursive: true });
       } catch (e) {

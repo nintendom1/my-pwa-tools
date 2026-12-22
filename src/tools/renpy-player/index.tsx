@@ -13,8 +13,9 @@ import './ui/renpy.css';
 export { resetState } from './ui/useLibrary';
 
 export default function RenpyPlayer() {
+  const lib = useLibrary();
   const { games, busy, error, notice, removing, setRemoving, prompt, setPrompt, pick, remove } =
-    useLibrary();
+    lib;
   const [acked, setAcked] = useState(readAck);
   const [playing, setPlaying] = useState<GameRecord | null>(null);
   const [crashes, setCrashes] = useState(0);
@@ -30,7 +31,10 @@ export default function RenpyPlayer() {
         game={playing}
         crashes={crashes}
         onCrashes={setCrashes}
-        onBack={() => setPlaying(null)}
+        onBack={() => {
+          setPlaying(null);
+          void lib.refresh().catch(() => undefined);
+        }}
       />
     );
 
@@ -68,7 +72,7 @@ export default function RenpyPlayer() {
       {prompt.kind === 'closed-unexpectedly' && (
         <div class="rp-panel" role="alert">
           <p>
-            {gone ? `"${gone.name}"` : 'A game'} closed unexpectedly last time.
+            {gone ? `"${gone.title ?? gone.name}"` : 'A game'} closed unexpectedly last time.
             {prompt.probablyTooLarge &&
               ' It has now done so twice in a row; it is probably too large for this device.'}
           </p>
@@ -120,6 +124,11 @@ export default function RenpyPlayer() {
             setPlaying(g);
           }}
           onDelete={setRemoving}
+          prefs={lib.prefs}
+          onPrefs={lib.setPrefs}
+          coverRev={lib.coverRev}
+          onRename={lib.rename}
+          onCover={lib.changeCover}
         />
       )}
     </div>

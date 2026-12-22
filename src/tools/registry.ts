@@ -58,7 +58,12 @@ export const tools: ToolDef[] = [
       storage: {
         opfsDirs: ['renpy-player'],
         idbKeyPrefixes: ['renpy-player/'],
-        localStorageKeys: ['renpy-player/session', 'renpy-player/ack', 'renpy-player/log'],
+        localStorageKeys: [
+          'renpy-player/session',
+          'renpy-player/ack',
+          'renpy-player/log',
+          'renpy-player/view',
+        ],
         idbDatabasePrefixes: ['renpy-player-game-'],
       },
     },

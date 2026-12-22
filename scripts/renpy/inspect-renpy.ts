@@ -217,7 +217,10 @@ const importFile = async (page: Page, file: string | { name: string; buffer: Buf
   );
 };
 const play = async (page: Page) => {
-  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await page
+    .getByRole('button', { name: /^Play( |$)/ })
+    .first()
+    .click();
   await started(page);
   await page.waitForTimeout(2500);
 };
@@ -261,12 +264,15 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
           const t0 = Date.now();
           await importFile(page, path);
           await page
-            .getByRole('button', { name: 'Play', exact: true })
+            .getByRole('button', { name: /^Play( |$)/ })
             .first()
             .waitFor({ timeout: 120000 });
           const t1 = Date.now();
           const t2 = Date.now();
-          await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+          await page
+            .getByRole('button', { name: /^Play( |$)/ })
+            .first()
+            .click();
           await started(page);
           const startMs = Date.now() - t2;
           await page.waitForTimeout(2500);
@@ -300,7 +306,7 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
       await open(page);
       await importFile(page, files['question-web']);
       await page
-        .getByRole('button', { name: 'Play', exact: true })
+        .getByRole('button', { name: /^Play( |$)/ })
         .first()
         .waitFor({ timeout: 120000 });
       await play(page);
@@ -376,7 +382,10 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
       const ms: number[] = [];
       for (let i = 0; i < 3; i++) {
         const t = Date.now();
-        await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+        await page
+          .getByRole('button', { name: /^Play( |$)/ })
+          .first()
+          .click();
         await started(page).catch(async (e) => {
           await page.screenshot({ path: join(SHOTS, `${b}-relaunch-${i + 1}.png`) });
           throw new Error(
@@ -391,7 +400,10 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
       return `starts ${ms.join(' / ')} ms`;
     });
     await check(b, 'forced abort: stopped screen and working Retry', async () => {
-      await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+      await page
+        .getByRole('button', { name: /^Play( |$)/ })
+        .first()
+        .click();
       await started(page);
       const fr = page.frames().find((f) => f !== page.mainFrame());
       if (!fr) throw new Error('no game frame');
@@ -438,7 +450,7 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
         await open(p);
         await importFile(p, files['fixture-inzip']);
         await p
-          .getByRole('button', { name: 'Play', exact: true })
+          .getByRole('button', { name: /^Play( |$)/ })
           .first()
           .waitFor({ timeout: 120000 });
         await play(p);
@@ -512,7 +524,7 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
         async () => {
           await sidebarTool("Ren'Py Player").click();
           await p
-            .getByRole('button', { name: 'Play', exact: true })
+            .getByRole('button', { name: /^Play( |$)/ })
             .first()
             .waitFor({ timeout: 30000 });
           await play(p);
@@ -535,7 +547,10 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
           await p.waitForFunction(() => location.hash.includes('renpy-player'), null, {
             timeout: 15000,
           });
-          await p.getByRole('button', { name: 'Play', exact: true }).first().waitFor();
+          await p
+            .getByRole('button', { name: /^Play( |$)/ })
+            .first()
+            .waitFor();
           await play(p);
           if (!(await hashNow()).includes('renpy-player'))
             throw new Error(`hash ${await hashNow()}`);
@@ -553,7 +568,7 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
       await check(b, 'leave: two quick navigations never stack modals', async () => {
         await sidebarTool("Ren'Py Player").click();
         await p
-          .getByRole('button', { name: 'Play', exact: true })
+          .getByRole('button', { name: /^Play( |$)/ })
           .first()
           .waitFor({ timeout: 30000 });
         await play(p);
@@ -575,7 +590,7 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
         await p.getByRole('button', { name: 'Leave game' }).click();
         await p.locator('iframe.rp-frame').waitFor({ state: 'detached', timeout: 15000 });
         await p
-          .getByRole('button', { name: 'Play', exact: true })
+          .getByRole('button', { name: /^Play( |$)/ })
           .first()
           .waitFor({ timeout: 10000 });
       });
@@ -601,7 +616,7 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
           if (await modal.count()) throw new Error('modal on stopped screen');
           await sidebarTool("Ren'Py Player").click();
           await p
-            .getByRole('button', { name: 'Play', exact: true })
+            .getByRole('button', { name: /^Play( |$)/ })
             .first()
             .waitFor({ timeout: 30000 });
           await play(p);
@@ -617,7 +632,7 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
           await stage(p).waitFor({ timeout: 15000 });
           await p.getByRole('button', { name: 'Back to list' }).click();
           await p
-            .getByRole('button', { name: 'Play', exact: true })
+            .getByRole('button', { name: /^Play( |$)/ })
             .first()
             .waitFor({ timeout: 10000 });
           if (await modal.count()) throw new Error('modal on stopped screen X');
@@ -646,7 +661,7 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
           if ((await p.locator('.rp-game').count()) !== 0) throw new Error('a game was listed');
           await importFile(p, files['fixture-inzip']);
           await p
-            .getByRole('button', { name: 'Play', exact: true })
+            .getByRole('button', { name: /^Play( |$)/ })
             .first()
             .waitFor({ timeout: 90000 });
           return `"${msg.slice(0, 90)}"`;
@@ -655,6 +670,36 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
         }
       });
     }
+
+    // 3b. Remove: the game leaves the list and nothing is kept (also where OPFS is unusable and
+    // the game lives in IndexedDB, as in Playwright's WebKit).
+    await check(b, 'remove: the game leaves the list and stays gone after a reload', async () => {
+      const c = await newContext(browser);
+      try {
+        const p = await c.newPage();
+        await open(p);
+        await importFile(p, files['fixture-inzip']);
+        await p
+          .getByRole('button', { name: /^Play( |$)/ })
+          .first()
+          .waitFor({ timeout: 90000 });
+        await p.getByRole('button', { name: /^Actions for/ }).click();
+        await p.getByRole('menuitem', { name: /^Remove/ }).click();
+        await p
+          .locator('[aria-labelledby="rp-rm-title"]')
+          .getByRole('button', { name: 'Remove', exact: true })
+          .click();
+        await p.waitForFunction(() => document.querySelectorAll('.rp-game').length === 0, null, {
+          timeout: 15000,
+        });
+        if (await p.locator('.rp-error').count())
+          throw new Error(await p.locator('.rp-error').innerText());
+        await p.reload();
+        await p.getByText('No games yet.').waitFor({ timeout: 15000 });
+      } finally {
+        await c.close();
+      }
+    });
 
     // 4. Reload in the middle of an import.
     await check(b, 'reload mid-import: no half-imported game', async () => {
