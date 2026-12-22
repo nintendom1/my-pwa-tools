@@ -51,6 +51,7 @@
   outline-offset: 2px;
 }
 .rp-stage .rp-ctl {
+  position: relative;
   display: grid;
   place-items: center;
   width: 44px;
@@ -286,37 +287,32 @@
     height: 44px;
   }
 }
+/* Everything under the header, to the edges of the screen. */
 .rp-stage {
-  position: relative;
-  height: calc(100dvh - var(--header-h) - var(--safe-t) - var(--safe-b));
-  min-height: 240px;
+  position: absolute;
+  inset: calc(var(--header-h) + var(--safe-t)) 0 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  margin: 0 calc(-16px - var(--safe-r)) 0 calc(-16px - var(--safe-l));
   background: #000;
   color: #fff;
-  padding: 0 var(--safe-r) 0 var(--safe-l);
+  padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
   box-sizing: border-box;
 }
 .rp-frame {
+  flex: 1;
   width: 100%;
-  height: 100%;
+  min-height: 0;
   border: 0;
   display: block;
   touch-action: none;
 }
-/* Immersive: the shell hides its header, so the stage takes the whole screen inside the safe areas. */
+/* Immersive: the shell hides its header, so the stage takes that space too. */
 .rp-stage.rp-immersive {
-  height: calc(100dvh - var(--safe-t) - var(--safe-b));
-  margin-top: var(--safe-t);
+  top: var(--safe-t);
 }
 .rp-stage:fullscreen {
-  height: 100dvh;
-  margin: 0;
-}
-/* Portrait letterboxes the game: the canvas stays 16:9-ish at the top of a black stage. */
-.rp-stage.rp-portrait .rp-frame {
-  height: min(100%, 62vw);
-  margin-top: 12vh;
+  inset: 0;
 }
 .rp-loading {
   position: absolute;
@@ -343,18 +339,29 @@
 .rp-loading progress {
   width: min(60%, 260px);
 }
-/* Corner controls only, clear of a fold crease in the centre and inside the safe areas. */
-.rp-immersive-toggle,
-.rp-menu-touch {
+/* In the corner, clear of a fold crease in the centre and inside the safe areas. */
+.rp-controls {
   position: absolute;
   z-index: 3;
   top: 8px;
+  right: calc(8px + var(--safe-r));
+  display: flex;
+  gap: 8px;
 }
-.rp-immersive-toggle {
-  right: calc(60px + env(safe-area-inset-right));
+/* The strip beside iPhone Duo's camera, under the shell's menu button. */
+.shell.strip .rp-controls {
+  top: calc(var(--strip-top) + 52px);
+  right: 20px;
+  flex-direction: column-reverse;
 }
-.rp-menu-touch {
-  right: calc(112px + env(safe-area-inset-right));
+.shell.strip-left .rp-controls {
+  right: auto;
+  left: 20px;
+}
+/* Nothing to gain there (the header is gone already), and nothing covers the shell's edge. */
+.shell.strip .rp-immersive-toggle,
+.shell.strip .rp-edge {
+  display: none;
 }
 @media not all and (pointer: coarse) {
   .rp-stage .rp-menu-touch {
@@ -364,27 +371,51 @@
 .rp-rotate {
   position: absolute;
   z-index: 3;
-  left: calc(8px + env(safe-area-inset-left));
-  bottom: calc(8px + env(safe-area-inset-bottom));
-  display: flex;
+  left: calc(8px + var(--safe-l));
+  bottom: calc(8px + var(--safe-b));
+  display: none;
   gap: 8px;
   align-items: center;
   padding: 4px 4px 4px 12px;
   background: rgba(0, 0, 0, 0.75);
   border-radius: 22px;
 }
-
-.rp-close {
-  position: absolute;
-  z-index: 3;
-  top: 8px;
-  right: calc(8px + env(safe-area-inset-right));
+/* Taller than wide: the game keeps its shape near the top, so its buttons go in the space below. */
+@container pane (orientation: portrait) {
+  .rp-frame {
+    flex: none;
+    height: min(62cqw, 60cqh);
+    margin-top: 12cqh;
+  }
+  .rp-controls,
+  .shell.strip .rp-controls {
+    position: static;
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+  .rp-rotate {
+    position: static;
+    display: flex;
+    align-self: center;
+    margin-bottom: 8px;
+  }
+  /* Below the clock and the menu button, where the strip's width is free as well. */
+  .shell.strip .rp-stage {
+    padding-right: 0;
+    padding-left: 0;
+  }
+  .shell.strip .rp-frame {
+    margin-top: calc(var(--strip-top) + 52px);
+  }
 }
 .rp-banner {
   position: absolute;
   left: 8px;
   right: 8px;
-  bottom: calc(8px + env(safe-area-inset-bottom));
+  bottom: calc(8px + var(--safe-b));
   display: flex;
   gap: 10px;
   align-items: center;
@@ -443,9 +474,7 @@
 }
 
 /* A taller, square hit area: a tap on the rounded corner of a control must not reach the game. */
-.rp-close::before,
-.rp-immersive-toggle::before,
-.rp-menu-touch::before {
+.rp-controls .rp-ctl::before {
   content: '';
   position: absolute;
   inset: -6px;

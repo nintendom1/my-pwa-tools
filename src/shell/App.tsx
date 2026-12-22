@@ -11,6 +11,7 @@ import { MotionShell } from './MotionShell';
 import { navigate, openNewBoard, routing, shellNavigator, startRouting } from './router';
 import { boardId, SETTINGS_ID } from './routes';
 import { isDesktop, sidebarCollapsed } from './state';
+import { strip, watchInsets } from './strip';
 
 const clock = createClock();
 const settingsItem = { id: SETTINGS_ID, name: 'Settings', icon: '⚙️' };
@@ -24,6 +25,7 @@ const boardItems = computed(() => JSON.parse(boardRows.value) as MenuItem[]);
 export function App() {
   const reduced = reducedMotion.value;
   useEffect(startRouting, []);
+  useEffect(watchInsets, []);
   useEffect(() => {
     document.documentElement.toggleAttribute('data-reduced-motion', reduced);
   }, [reduced]);
@@ -50,6 +52,7 @@ export function App() {
         canPin={isDesktop.value}
         pinned={isDesktop.value && !sidebarCollapsed.value}
         onPinChange={(pinned) => (sidebarCollapsed.value = !pinned)}
+        strip={strip.value}
       />
       <LeaveDialog />
     </>

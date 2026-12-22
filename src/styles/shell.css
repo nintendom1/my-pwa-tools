@@ -8,9 +8,13 @@
   background: var(--bg);
   color: var(--fg);
 }
+/* What a tool gets: it sizes itself to this (@container, cqw, cqh), never to the window, and its
+   fixed pop-ups stay inside. */
 .shell-body {
   position: absolute;
   inset: 0;
+  container: pane / size;
+  contain: layout;
 }
 /* Child selectors: a preview shell nested in a pinned one must not inherit its layout. */
 .shell.pinned > .shell-body {
@@ -86,6 +90,38 @@
   gap: 4px;
   max-width: 50%;
   overflow-x: auto;
+}
+
+/* The strip beside iPhone Duo's camera (src/shell/strip.ts): the menu button moves into it and the
+   header gives up its space. The clock and camera use the top of it when the phone is held
+   upright, and one of its ends in landscape. */
+.shell.strip {
+  --strip-top: calc(50% - 110px);
+}
+.shell.strip > .shell-body > .blur-through > .blur-work > .tool-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.shell.strip > .shell-body > .blur-through > .blur-work > .shell-main {
+  padding-top: 12px;
+}
+.shell.strip > .glass {
+  top: var(--strip-top);
+  left: 20px;
+  max-height: none;
+}
+.shell.strip-right > .glass {
+  right: 20px;
+  left: auto;
+}
+@media (orientation: portrait) {
+  .shell.strip {
+    --strip-top: 160px;
+  }
 }
 
 /* Pull-out menu */

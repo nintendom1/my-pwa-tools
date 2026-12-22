@@ -35,7 +35,6 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   live.current.crashes = crashes;
   const [progress, setProgress] = useState<Progress | null>(null);
   const [started, setStarted] = useState(false);
-  const [portrait, setPortrait] = useState(isPortrait);
   const [hintGone, setHintGone] = useState(readRotateHintDismissed);
   const stageEl = useRef<HTMLDivElement>(null);
   const shared = { live, setStage, setLog, setProgress, setStarted };
@@ -97,13 +96,6 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
     frame.current?.contentWindow?.focus();
   };
 
-  // The stage follows rotation, fold/unfold and split-view resizes; only the hint needs the shape.
-  useEffect(() => {
-    const onResize = () => setPortrait(isPortrait());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
   /** The X: confirm while a game is launching or running, then save-sync and close. */
   const close = async () => {
     if (live_ && !(await confirmLeave())) {
@@ -164,7 +156,7 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   return (
     <div
       ref={stageEl}
-      class={`rp-stage${immersive.value ? ' rp-immersive' : ''}${portrait ? ' rp-portrait' : ''}`}
+      class={`rp-stage${immersive.value ? ' rp-immersive' : ''}`}
       data-gesture="capture"
     >
       {html && (
@@ -192,30 +184,32 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
           <p>{progress?.text || 'Starting…'}</p>
         </div>
       )}
-      <button class="rp-ctl rp-close" onClick={close} aria-label="Close game">
-        <StageIcon name="close" />
-      </button>
-      <button
-        class="rp-ctl rp-immersive-toggle"
-        onClick={toggleImmersive}
-        aria-pressed={immersive.value}
-        aria-label={immersive.value ? 'Show the header' : 'Fill the screen'}
-      >
-        <StageIcon name={immersive.value ? 'shrink' : 'expand'} />
-      </button>
-      {started && (
+      <div class="rp-controls">
+        {started && (
+          <button
+            class="rp-ctl rp-menu-touch"
+            onClick={() => {
+              sendEscape(frame.current, location.origin);
+              frame.current?.contentWindow?.focus();
+            }}
+            aria-label="Game menu"
+          >
+            <StageIcon name="menu" />
+          </button>
+        )}
         <button
-          class="rp-ctl rp-menu-touch"
-          onClick={() => {
-            sendEscape(frame.current, location.origin);
-            frame.current?.contentWindow?.focus();
-          }}
-          aria-label="Game menu"
+          class="rp-ctl rp-immersive-toggle"
+          onClick={toggleImmersive}
+          aria-pressed={immersive.value}
+          aria-label={immersive.value ? 'Show the header' : 'Fill the screen'}
         >
-          <StageIcon name="menu" />
+          <StageIcon name={immersive.value ? 'shrink' : 'expand'} />
         </button>
-      )}
-      {started && portrait && !hintGone && (
+        <button class="rp-ctl" onClick={close} aria-label="Close game">
+          <StageIcon name="close" />
+        </button>
+      </div>
+      {started && !hintGone && (
         <div class="rp-rotate" role="note">
           <span>Rotate for a larger picture</span>
           <button
@@ -245,5 +239,3 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
     </div>
   );
 }
-
-const isPortrait = (): boolean => window.innerHeight > window.innerWidth;

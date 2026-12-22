@@ -149,7 +149,7 @@
   bottom: 0;
   left: 0;
   display: none;
-  max-height: 60dvh;
+  max-height: 60cqh;
   padding: 12px 16px calc(var(--safe-b) + 16px);
   overflow-y: auto;
   border-top: 1px solid var(--border);
@@ -197,7 +197,7 @@
   text-overflow: ellipsis;
 }
 
-@media (min-width: 1024px) {
+@container pane (min-width: 740px) {
   .brand {
     grid-template-columns: minmax(0, 1fr) 260px;
     align-items: start;
@@ -209,7 +209,7 @@
     position: sticky;
     top: 0;
     display: block;
-    max-height: calc(100dvh - 90px);
+    max-height: calc(100cqh - 90px);
     padding: 0 4px 16px;
     border: 0;
     border-radius: 0;
