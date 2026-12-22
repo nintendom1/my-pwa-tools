@@ -20,7 +20,7 @@ function formatPlayed(g: GameRecord): string {
 }
 
 /** The cover image, or a tile with initials on a colour derived from the id. */
-function Cover({ game, rev }: { game: GameRecord; rev: number }) {
+export function Cover({ game, rev }: { game: GameRecord; rev: number }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!game.hasCover) return setUrl(null);

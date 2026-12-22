@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { confirmLeave, setLeaveGuard } from '../../../shell/leaveGuard';
+import { setImmersive, immersive } from '../../../shell/immersive';
+import { confirmLeave, leaveRequest, setLeaveGuard } from '../../../shell/leaveGuard';
 import { ExtrasPrompt } from '../../../shell/offline/ExtrasPrompt';
 import { useExtras } from '../../../shell/offline/useExtras';
 import { probablyTooLarge } from '../session';
 import type { GameRecord } from '../types';
-import { readLog, writeMarker } from './persist';
-import type { LiveState, Stage } from './playerTypes';
+import { readLog, readRotateHintDismissed, writeMarker, writeRotateHintDismissed } from './persist';
+import { Cover } from './Library';
+import type { LiveState, Progress, Stage } from './playerTypes';
+import { sendEscape } from './stageView';
 import { useGameSession } from './useGameSession';
 import { usePlayTime } from './usePlayTime';
 import { useHostMessages } from './useHostMessages';
@@ -27,7 +30,12 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   const extras = useExtras('renpy-player', () => setAttempt((n) => n + 1));
   const live = useRef<LiveState>({ lastBeat: Date.now(), log: [], crashes });
   live.current.crashes = crashes;
-  const shared = { live, setStage, setLog };
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [started, setStarted] = useState(false);
+  const [portrait, setPortrait] = useState(isPortrait);
+  const [hintGone, setHintGone] = useState(readRotateHintDismissed);
+  const stageEl = useRef<HTMLDivElement>(null);
+  const shared = { live, setStage, setLog, setProgress, setStarted };
 
   const html = useGameSession(game, attempt, shared);
   const syncSaves = useHostMessages(game, frame, onCrashes, shared);
@@ -42,6 +50,51 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
     setLeaveGuard({ beforeLeave: () => syncRef.current() });
     return () => setLeaveGuard(false);
   }, [live_]);
+
+  // Immersive hides the shell header; it ends with the game and on unmount.
+  const playing = stage.kind === 'running' || stage.kind === 'preparing';
+  useEffect(() => {
+    if (!playing) setImmersive(false);
+  }, [playing]);
+  useEffect(() => () => setImmersive(false), []);
+
+  // Fullscreen where the browser has it (not iPhone Safari); leaving it by Esc leaves immersive.
+  useEffect(() => {
+    const onFs = () => {
+      if (!document.fullscreenElement && immersive.value && fsUsed.current) setImmersive(false);
+    };
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+  const fsUsed = useRef(false);
+  // Real fullscreen sits above the shell, so the "Leave the game?" dialog would be hidden behind
+  // it: leave fullscreen whenever a confirmation is waiting.
+  const asking = leaveRequest.value !== null;
+  useEffect(() => {
+    if (asking && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, [asking]);
+  const toggleImmersive = () => {
+    const on = !immersive.value;
+    setImmersive(on);
+    const el = stageEl.current;
+    if (on && el?.requestFullscreen) {
+      fsUsed.current = true;
+      void el.requestFullscreen().catch(() => {
+        fsUsed.current = false; // refused: the CSS-only mode stays
+      });
+    } else if (!on && document.fullscreenElement) {
+      fsUsed.current = false;
+      void document.exitFullscreen().catch(() => undefined);
+    }
+    frame.current?.contentWindow?.focus();
+  };
+
+  // The stage follows rotation, fold/unfold and split-view resizes; only the hint needs the shape.
+  useEffect(() => {
+    const onResize = () => setPortrait(isPortrait());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   /** The X: confirm while a game is launching or running, then save-sync and close. */
   const close = async () => {
@@ -106,7 +159,11 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
   }
 
   return (
-    <div class="rp-stage" data-gesture="capture">
+    <div
+      ref={stageEl}
+      class={`rp-stage${immersive.value ? ' rp-immersive' : ''}${portrait ? ' rp-portrait' : ''}`}
+      data-gesture="capture"
+    >
       {html && (
         <iframe
           key={attempt}
@@ -119,10 +176,56 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
         />
       )}
       <div class="rp-edge" aria-hidden="true" />
-      {stage.kind === 'preparing' && <p class="rp-status">Starting {game.title ?? game.name}…</p>}
+      {!started && (
+        <div class="rp-loading" role="status">
+          <div class="rp-loading-cover">
+            <Cover game={game} rev={0} />
+          </div>
+          <h2>{game.title ?? game.name}</h2>
+          <progress
+            max={100}
+            value={progress?.value === undefined ? undefined : Math.round(progress.value * 100)}
+          />
+          <p>{progress?.text || 'Starting…'}</p>
+        </div>
+      )}
       <button class="rp-close" onClick={close} aria-label="Close game">
         ✕
       </button>
+      <button
+        class="rp-immersive-toggle"
+        onClick={toggleImmersive}
+        aria-pressed={immersive.value}
+        aria-label={immersive.value ? 'Show the header' : 'Fill the screen'}
+      >
+        {immersive.value ? '⤡' : '⤢'}
+      </button>
+      {started && (
+        <button
+          class="rp-menu-touch"
+          onClick={() => {
+            sendEscape(frame.current, location.origin);
+            frame.current?.contentWindow?.focus();
+          }}
+          aria-label="Game menu"
+        >
+          ☰
+        </button>
+      )}
+      {started && portrait && !hintGone && (
+        <div class="rp-rotate" role="note">
+          <span>Rotate for a larger picture</span>
+          <button
+            onClick={() => {
+              writeRotateHintDismissed();
+              setHintGone(true);
+            }}
+            aria-label="Dismiss hint"
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {stage.kind === 'running' && stage.frozen && (
         <div class="rp-banner" role="alert">
           <span>The game is not responding.</span>
@@ -138,3 +241,5 @@ export function Player({ game, crashes, onCrashes, onBack }: Props) {
     </div>
   );
 }
+
+const isPortrait = (): boolean => window.innerHeight > window.innerWidth;

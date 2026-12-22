@@ -34,3 +34,9 @@ export const readView = (): ViewPrefs =>
   safe(() => parseViewPrefs(localStorage.getItem(VIEW_KEY)), DEFAULT_PREFS);
 export const writeView = (v: ViewPrefs): void =>
   safe(() => localStorage.setItem(VIEW_KEY, JSON.stringify(v)), undefined);
+
+export const ROTATE_HINT_KEY = 'renpy-player/rotate-hint';
+export const readRotateHintDismissed = (): boolean =>
+  safe(() => localStorage.getItem(ROTATE_HINT_KEY) === '1', false);
+export const writeRotateHintDismissed = (): void =>
+  safe(() => localStorage.setItem(ROTATE_HINT_KEY, '1'), undefined);

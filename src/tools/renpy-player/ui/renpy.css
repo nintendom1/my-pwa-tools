@@ -268,6 +268,7 @@
   position: relative;
   height: calc(100dvh - var(--header-h) - var(--safe-t) - var(--safe-b));
   min-height: 240px;
+  overflow: hidden;
   margin: 0 calc(-16px - var(--safe-r)) 0 calc(-16px - var(--safe-l));
   background: #000;
   color: #fff;
@@ -281,15 +282,85 @@
   display: block;
   touch-action: none;
 }
-.rp-status {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
+/* Immersive: the shell hides its header, so the stage takes the whole screen inside the safe areas. */
+.rp-stage.rp-immersive {
+  height: calc(100dvh - var(--safe-t) - var(--safe-b));
+  margin-top: var(--safe-t);
+}
+.rp-stage:fullscreen {
+  height: 100dvh;
   margin: 0;
 }
+/* Portrait letterboxes the game: the canvas stays 16:9-ish at the top of a black stage. */
+.rp-stage.rp-portrait .rp-frame {
+  height: min(100%, 62vw);
+  margin-top: 12vh;
+}
+.rp-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  background: #000;
+  text-align: center;
+}
+.rp-loading h2,
+.rp-loading p {
+  margin: 0;
+}
+.rp-loading-cover {
+  width: min(60%, 260px);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.rp-loading progress {
+  width: min(60%, 260px);
+}
+/* Corner controls only, clear of a fold crease in the centre and inside the safe areas. */
+.rp-immersive-toggle,
+.rp-menu-touch {
+  position: absolute;
+  z-index: 3;
+  opacity: 0.55;
+  border-radius: 22px;
+  top: 8px;
+}
+.rp-immersive-toggle {
+  right: calc(60px + env(safe-area-inset-right));
+}
+.rp-menu-touch {
+  display: none;
+  right: calc(112px + env(safe-area-inset-right));
+}
+@media (pointer: coarse) {
+  .rp-menu-touch {
+    display: block;
+  }
+}
+.rp-rotate {
+  position: absolute;
+  z-index: 3;
+  left: calc(8px + env(safe-area-inset-left));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 4px 4px 12px;
+  background: rgba(0, 0, 0, 0.75);
+  border-radius: 22px;
+}
+.rp-rotate button {
+  border-radius: 22px;
+}
+
 .rp-close {
   position: absolute;
+  z-index: 3;
   top: 8px;
   right: calc(8px + env(safe-area-inset-right));
   opacity: 0.55;
@@ -359,4 +430,13 @@
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* A taller, square hit area: a tap on the rounded corner of a control must not reach the game. */
+.rp-close::before,
+.rp-immersive-toggle::before,
+.rp-menu-touch::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }

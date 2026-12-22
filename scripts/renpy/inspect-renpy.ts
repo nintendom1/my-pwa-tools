@@ -202,7 +202,7 @@ const ack = async (page: Page) => {
     .first()
     .waitFor({ timeout: 30000 });
   const b = page.getByRole('button', { name: 'I understand' });
-  if (await b.count()) await b.click();
+  if (await b.count()) await b.tap().catch(() => b.click()); // tap works on touch contexts only
 };
 const open = async (page: Page) => {
   await page.goto(TOOL);
@@ -238,8 +238,11 @@ const closeGame = async (page: Page) => {
 };
 const stage = (page: Page) => page.locator('.rp-panel h2').first();
 
-async function newContext(browser: import('playwright').Browser): Promise<BrowserContext> {
-  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+async function newContext(
+  browser: import('playwright').Browser,
+  options: import('playwright').BrowserContextOptions = {},
+): Promise<BrowserContext> {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 }, ...options });
   ctx.on('request', (r) => {
     requestCount++;
     const u = r.url();
@@ -670,6 +673,111 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
         }
       });
     }
+
+    // 2b. Play experience: immersive mode, the touch menu button, resizing while a game runs.
+    await check(b, 'immersive: header hidden, game fills the screen, toggles back', async () => {
+      const c = await newContext(browser);
+      try {
+        const p = await c.newPage();
+        await open(p);
+        await importFile(p, files['fixture-inzip']);
+        await p
+          .getByRole('button', { name: /^Play( |$)/ })
+          .first()
+          .waitFor({ timeout: 90000 });
+        await play(p);
+        const header = p.locator('.tool-header');
+        if (!(await header.isVisible())) throw new Error('header hidden before immersive');
+        await p.getByRole('button', { name: 'Fill the screen' }).click();
+        await p.waitForTimeout(500);
+        if (await header.isVisible()) throw new Error('header still visible in immersive mode');
+        const vh = p.viewportSize()!.height;
+        const box = await frameBox(p);
+        if (box.y > 8 || box.y + box.height < vh - 60)
+          throw new Error(`game does not fill the screen: y ${box.y}, h ${box.height}, vh ${vh}`);
+        // Real fullscreen sits above the whole page (the toggle or Esc leaves it); otherwise the
+        // tools menu must stay reachable: a sidebar on desktop widths, the menu button elsewhere.
+        const fs = await p.evaluate(() => !!document.fullscreenElement);
+        const nav =
+          fs ||
+          (await p.getByRole('button', { name: 'Open tools menu' }).isVisible()) ||
+          (await p.getByRole('navigation', { name: 'Tools' }).isVisible());
+        if (!nav) throw new Error('no way to reach the tools menu in immersive mode');
+        await p.screenshot({ path: join(SHOTS, `${b}-immersive.png`) });
+        await p.getByRole('button', { name: 'Show the header' }).click();
+        await p.waitForTimeout(500);
+        if (!(await header.isVisible())) throw new Error('header did not come back');
+        await p.getByRole('button', { name: 'Fill the screen' }).click();
+        await p.waitForTimeout(500);
+        await closeGame(p); // the Leave dialog must be visible above fullscreen
+        await p.waitForTimeout(500);
+        if (!(await header.isVisible())) throw new Error('immersive stuck after leaving the game');
+      } finally {
+        await c.close();
+      }
+    });
+
+    await check(
+      b,
+      'touch: Game menu button opens the game menu; resize keeps the game',
+      async () => {
+        const c = await newContext(browser, {
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        });
+        try {
+          const p = await c.newPage();
+          await open(p);
+          await importFile(p, files['question-inzip']);
+          await p
+            .getByRole('button', { name: /^Play( |$)/ })
+            .first()
+            .waitFor({ timeout: 120000 });
+          await play(p);
+          const rotate = p.locator('.rp-rotate');
+          if (!(await rotate.isVisible())) throw new Error('no rotate hint in portrait');
+          await p.getByRole('button', { name: 'Dismiss hint' }).click();
+          const btn = p.getByRole('button', { name: 'Game menu' });
+          if (!(await btn.isVisible())) {
+            if (kind === 'webkit')
+              return 'Game menu button hidden (no coarse pointer in this WebKit)';
+            throw new Error('no Game menu button on a touch device');
+          }
+          await click(p, 0.057, 0.431, 2500); // Start
+          for (let i = 0; i < 4; i++) await click(p, 0.6, 0.5, 600);
+          const before = await shot(p);
+          await btn.click();
+          await p.waitForTimeout(1500);
+          const after = await shot(p);
+          const d = await imageDiff(c, before, after);
+          if (d < 5) throw new Error(`the game menu did not open (diff ${d.toFixed(1)})`);
+          await btn.click();
+          await p.waitForTimeout(800);
+          for (const [w, h] of [
+            [720, 844],
+            [844, 390],
+            [390, 844],
+          ] as const) {
+            await p.setViewportSize({ width: w, height: h });
+            await p.waitForTimeout(1200);
+            const fb = await frameBox(p);
+            if (fb.x + fb.width > w + 1 || fb.y + fb.height > h + 1)
+              throw new Error(`frame ${fb.width}x${fb.height} exceeds ${w}x${h}`);
+            if (await p.locator('.rp-panel h2').count())
+              throw new Error(`game stopped at ${w}x${h}`);
+            const cw = await p
+              .frameLocator('iframe.rp-frame')
+              .locator('#canvas')
+              .evaluate((el) => (el as HTMLCanvasElement).getBoundingClientRect().width);
+            if (cw < 100) throw new Error(`canvas collapsed at ${w}x${h}`);
+          }
+          return `menu diff ${d.toFixed(1)}`;
+        } finally {
+          await c.close();
+        }
+      },
+    );
 
     // 3b. Remove: the game leaves the list and nothing is kept (also where OPFS is unusable and
     // the game lives in IndexedDB, as in Playwright's WebKit).

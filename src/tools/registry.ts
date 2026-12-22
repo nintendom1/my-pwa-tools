@@ -63,6 +63,7 @@ export const tools: ToolDef[] = [
           'renpy-player/ack',
           'renpy-player/log',
           'renpy-player/view',
+          'renpy-player/rotate-hint',
         ],
         idbDatabasePrefixes: ['renpy-player-game-'],
       },

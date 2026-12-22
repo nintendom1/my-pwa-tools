@@ -13,6 +13,7 @@ import { LoadingPanel } from '../motion/LoadingPanel';
 import { createMenuMotion, type MenuMotion } from '../motion/menuMotion';
 import type { MotionTokens } from '../motion/tokens';
 import { useMenuGesture } from '../motion/useMenuGesture';
+import { immersive } from './immersive';
 import { isPending, type Navigator } from './navigation';
 import { ToolHeader } from './ToolHeader';
 
@@ -192,7 +193,7 @@ export function MotionShell({
   return (
     <div
       ref={root}
-      class={`shell${pinned ? ' pinned' : ''}`}
+      class={`shell${pinned ? ' pinned' : ''}${immersive.value ? ' immersive' : ''}`}
       style={{
         '--header-h': `${tokens.header.heightPx}px`,
         '--button-d': `${tokens.header.buttonDiameterPx}px`,
