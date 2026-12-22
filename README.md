@@ -1,6 +1,6 @@
 # my-pwa-tools
 
-Small, private, offline-first tools that run in any browser and install like an app: no accounts, no servers, your files never leave your device.
+Small, private, offline-first tools that run in any browser and install like an app: your files stay on your device. Boards can sync between your devices if you sign in.
 
 ## Tools
 
@@ -16,6 +16,10 @@ npm run dev
 Requires Node 22+ and [gitleaks](https://github.com/gitleaks/gitleaks) (`winget install gitleaks` or `brew install gitleaks`).
 
 Private leak protection: copy `.gitleaks.local.toml.example` to `.gitleaks.local.toml` (gitignored) and add your own name/email patterns. Those private patterns are checked only on your machine. In GitHub settings enable "Keep my email private" and "Block command line pushes that expose my email".
+
+## Sync and agents
+
+Optional, for Boards. In Settings > Account, choose "Set up with a code", run `npm run setup-code` and make a passkey. Settings > Agents then shows how to connect Claude, ChatGPT, Claude Code or Codex ([docs/agents.md](docs/agents.md)). A build without `VITE_CONVEX_URL` has neither, and everything else works.
 
 ## Licence
 
@@ -33,6 +37,7 @@ The libraries shipped with the app and their licences are listed in [public/THIR
 
 - [Tool guidelines](docs/tool-guidelines.md): the PWA-compatibility contract for every tool
 - [Architecture](docs/architecture.md)
+- [Agents](docs/agents.md): connect them, and give a tool its agent tools
 - [CLAUDE.md](CLAUDE.md): conventions for agents and contributors
 
 Deploys to GitHub Pages from `main` (Settings → Pages → Source: GitHub Actions).

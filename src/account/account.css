@@ -1,0 +1,160 @@
+/* Account, Agents and the approval page. Rows and buttons come from the shell's settings styles. */
+.account {
+  padding-bottom: calc(24px + var(--safe-b));
+}
+.account p {
+  margin: 8px 0;
+}
+.account h2:not(:first-child) {
+  margin-top: 24px;
+}
+.approve {
+  padding-top: 8px;
+}
+.approve h2 {
+  font-size: 18px;
+  color: var(--fg);
+}
+.approve a.overlay-button {
+  display: inline-block;
+  color: inherit;
+  text-decoration: none;
+}
+.approve a.overlay-button.primary {
+  color: #fff;
+}
+.account code {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.account a:not(.overlay-button) {
+  color: var(--accent);
+}
+.account-problem {
+  color: var(--danger);
+}
+.account-problem:empty {
+  margin: 0;
+}
+.account .overlay-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.account-link {
+  display: block;
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+}
+.account-form label > span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.account-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.account-detail {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+.account-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.account-copy code {
+  flex: 1 1 200px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.account-copy .overlay-button {
+  min-height: 44px;
+}
+.account-copy [role='status']:empty {
+  display: none;
+}
+.account-app {
+  margin: 8px 0;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.account-app summary {
+  padding: 14px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.account-app ol {
+  margin: 0;
+  padding-left: 22px;
+}
+.account-app li {
+  margin: 8px 0;
+}
+.account-app .account-copy code {
+  background: var(--bg);
+}
+.account-options {
+  margin: 16px 0 8px;
+  padding: 0;
+  border: 0;
+}
+.account-options legend {
+  padding: 0;
+  font-weight: 600;
+}
+.account-option {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.account-option:has(:checked) {
+  border-color: var(--accent);
+}
+.account-option input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.account-option .setting-note {
+  display: block;
+}
+/* Dark mode: the accent is too dark for text on a dark page, and --seg-1 is its lighter twin. */
+@media (prefers-color-scheme: dark) {
+  .account-link,
+  .account a:not(.overlay-button) {
+    color: var(--seg-1);
+  }
+  .account-problem {
+    color: #f87171;
+  }
+}

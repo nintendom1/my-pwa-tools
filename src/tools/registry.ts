@@ -1,5 +1,6 @@
 import type { ComponentType } from 'preact';
 
+import { reset as resetBoards } from '../boards/store';
 import type { ToolOffline } from '../shell/offline/types';
 import { RUNTIME_BYTES, RUNTIME_CACHE_NAME } from './renpy-player/runtime';
 
@@ -76,5 +77,19 @@ export const tools: ToolDef[] = [
     name: 'Branding',
     icon: '✨',
     load: () => import('./branding'),
+  },
+];
+
+/** Everything the "Offline and storage" pane lists: the tools, and Boards, which is not one. */
+export const offlineEntries: (Omit<ToolDef, 'load'> & {
+  load: () => Promise<Pick<ToolModule, 'resetState'>>;
+})[] = [
+  ...tools,
+  {
+    id: 'boards',
+    name: 'Boards',
+    icon: '📋',
+    load: () => Promise.resolve({ resetState: resetBoards }),
+    offline: { storage: { idbKeyPrefixes: ['boards/'] } },
   },
 ];

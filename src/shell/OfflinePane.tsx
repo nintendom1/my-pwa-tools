@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
-import { tools } from '../tools/registry';
+import { offlineEntries } from '../tools/registry';
 import {
   cachedExtras,
   clearToolStorage,
@@ -44,7 +44,7 @@ async function guard<T>(fn: () => Promise<T> | T, fallback: T): Promise<T> {
 
 async function probeAll(): Promise<Snapshot> {
   const extrasByTool = new Map<string, OfflineExtra[]>(
-    tools.map((t) => [t.id, t.offline?.extras ?? []]),
+    offlineEntries.map((t) => [t.id, t.offline?.extras ?? []]),
   );
   const [online, installed, estimate, persisted, precache, entries, sw, appBytes] =
     await Promise.all([
@@ -53,7 +53,7 @@ async function probeAll(): Promise<Snapshot> {
       guard(estimateStorage, null),
       guard(isPersisted, null),
       guard(precacheComplete, null),
-      guard(() => readEntries(tools), null),
+      guard(() => readEntries(offlineEntries), null),
       guard(serviceWorkerActive, null),
       guard(precacheBytes, null),
     ]);
@@ -64,8 +64,14 @@ async function probeAll(): Promise<Snapshot> {
     if (found === null) cacheKnown = false;
     else cachedByTool.set(id, found);
   }
-  const reports = buildToolReports(tools, precache, cacheKnown ? cachedByTool : null, entries, sw);
-  const labels = Object.fromEntries(tools.map((t) => [t.id, t.name]));
+  const reports = buildToolReports(
+    offlineEntries,
+    precache,
+    cacheKnown ? cachedByTool : null,
+    entries,
+    sw,
+  );
+  const labels = Object.fromEntries(offlineEntries.map((t) => [t.id, t.name]));
   return {
     online,
     installed,
@@ -204,7 +210,7 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
 
   const clearTool = (id: string) => {
     setArmed(null);
-    const tool = tools.find((t) => t.id === id);
+    const tool = offlineEntries.find((t) => t.id === id);
     if (!tool?.offline?.storage) return;
     const storage = tool.offline.storage;
     return run(
@@ -295,7 +301,7 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
         </p>
       )}
       <div class="info-list">
-        {tools.map((t) => {
+        {offlineEntries.map((t) => {
           const r = reportFor(t.id);
           return (
             <div class="info-row info-tool" key={t.id}>
@@ -335,7 +341,7 @@ export function OfflinePane({ onBack }: { onBack: () => void }) {
 
       <h2>Data per tool</h2>
       <div class="info-list">
-        {tools
+        {offlineEntries
           .filter((t) => t.offline?.storage)
           .map((t) => {
             const r = reportFor(t.id);
