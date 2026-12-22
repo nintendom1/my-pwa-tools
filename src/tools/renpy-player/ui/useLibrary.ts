@@ -5,6 +5,9 @@ import { resizeCover } from '../import/coverImage';
 import {
   cleanOrphans,
   deleteGame,
+  exportSaves,
+  restoreSaves,
+  savesSize,
   listGames,
   removeCover,
   removeSummary,
@@ -12,7 +15,22 @@ import {
   updateGame,
 } from '../store';
 import type { GameRecord } from '../types';
-import { readMarker, readView, writeMarker, writeView } from './persist';
+import {
+  backupFileName,
+  buildBackup,
+  readBackup,
+  type BackupManifest,
+  type SaveEntry,
+} from '../import/backup';
+import { isPersisted } from '../../../shell/offline/probes';
+import {
+  readKeepAsked,
+  readMarker,
+  readView,
+  writeKeepAsked,
+  writeMarker,
+  writeView,
+} from './persist';
 import type { ViewPrefs } from './sort';
 
 let cached: GameRecord[] | null = null;
@@ -29,6 +47,13 @@ export function useLibrary() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [removing, setRemoving] = useState<GameRecord | null>(null);
+  const [restoring, setRestoring] = useState<{
+    game: GameRecord;
+    manifest: BackupManifest;
+    entries: SaveEntry[];
+  } | null>(null);
+  const [keepNudge, setKeepNudge] = useState(false);
+  const [saveSizes, setSaveSizes] = useState<Record<string, number>>({});
   const [prompt, setPrompt] = useState<StartupPrompt>(() => startupPrompt(readMarker()));
 
   const [prefs, setPrefsState] = useState<ViewPrefs>(readView);
@@ -66,8 +91,96 @@ export function useLibrary() {
     );
     writeMarker(null);
     setBusy(null);
-    if (result.ok) await refresh();
-    else setError(result.message);
+    if (result.ok) {
+      await refresh();
+      // One-time nudge after the first successful import, only if storage is not already kept.
+      if (!readKeepAsked()) {
+        const kept = await isPersisted();
+        if (kept === false) setKeepNudge(true);
+        else writeKeepAsked();
+      }
+    } else setError(result.message);
+  };
+
+  const dismissKeep = () => {
+    writeKeepAsked();
+    setKeepNudge(false);
+  };
+
+  // Per-game saves size; recomputed when the list changes (the library is only shown while no game runs).
+  useEffect(() => {
+    let gone = false;
+    void Promise.all(games.map(async (g) => [g.id, await savesSize(g.id)] as const)).then(
+      (rows) => !gone && setSaveSizes(Object.fromEntries(rows)),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [games, busy]);
+
+  const backup = async (g: GameRecord) => {
+    if (busy) return;
+    setError(null);
+    setNotice(null);
+    setBusy({ fraction: 0, label: 'Backing up saves' });
+    try {
+      const { entries } = await exportSaves(g.id);
+      if (!entries.some((e) => e.contents)) return setError('This game has no saves to back up.');
+      const blob = buildBackup(
+        {
+          format: 1,
+          gameId: g.id,
+          title: g.title ?? g.name,
+          engineVersion: g.engineVersion,
+          exportedAt: new Date().toISOString(),
+        },
+        entries,
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = backupFileName(g.title ?? g.name);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setNotice(`Saved a backup of the saves of "${g.title ?? g.name}".`);
+    } catch {
+      setError('The saves could not be read. Close other tabs using this app and try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pickBackup = async (g: GameRecord, file: File) => {
+    if (busy) return;
+    setError(null);
+    setNotice(null);
+    setBusy({ fraction: 0, label: 'Reading the backup' });
+    try {
+      const r = await readBackup(file);
+      if ('code' in r) setError(r.message);
+      else setRestoring({ game: g, manifest: r.manifest, entries: r.entries });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const restore = async () => {
+    const r = restoring;
+    setRestoring(null);
+    if (!r || busy) return;
+    setBusy({ fraction: 0, label: 'Restoring saves' });
+    try {
+      await restoreSaves(r.game.id, r.entries);
+      setNotice(`Restored the saves of "${r.game.title ?? r.game.name}".`);
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message.includes('storage')
+          ? e.message
+          : 'The saves could not be restored. Close other tabs using this app and try again.',
+      );
+    } finally {
+      setBusy(null);
+    }
   };
 
   const remove = async (g: GameRecord, saves: boolean) => {
@@ -134,5 +247,13 @@ export function useLibrary() {
     setPrompt,
     pick,
     remove,
+    backup,
+    pickBackup,
+    restoring,
+    setRestoring,
+    restore,
+    keepNudge,
+    dismissKeep,
+    saveSizes,
   };
 }

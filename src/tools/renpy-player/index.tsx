@@ -7,6 +7,8 @@ import { RemoveDialog } from './ui/RemoveDialog';
 import { checkRuntime, type RuntimeStatus } from './player/host';
 import { Player } from './ui/Player';
 import { readAck, writeAck } from './ui/persist';
+import { requestPersist } from '../../shell/offline/probes';
+import { displayName } from './ui/sort';
 import { useLibrary } from './ui/useLibrary';
 import './ui/renpy.css';
 
@@ -111,6 +113,46 @@ export default function RenpyPlayer() {
             : 'The game engine is not in this build.'}
         </p>
       )}
+      {lib.keepNudge && (
+        <div class="rp-panel" role="status">
+          <p>
+            Your games and saves live in this browser. Ask it to keep them so they are not cleared
+            when space runs low.
+          </p>
+          <div class="rp-row">
+            <button
+              onClick={() => {
+                lib.dismissKeep();
+                void requestPersist();
+              }}
+            >
+              Keep data
+            </button>
+            <button onClick={lib.dismissKeep}>Not now</button>
+          </div>
+        </div>
+      )}
+      {lib.restoring && (
+        <div class="rp-panel rp-warn" role="alertdialog" aria-label="Restore saves">
+          <p>
+            Replace saves of "{displayName(lib.restoring.game)}" with the backup from{' '}
+            {new Date(lib.restoring.manifest.exportedAt).toLocaleString()}? Saves with the same
+            names are overwritten.
+          </p>
+          {lib.restoring.manifest.gameId !== lib.restoring.game.id && (
+            <p>
+              This backup was made for "{lib.restoring.manifest.title}", not this game. Continue
+              only if it is the same game.
+            </p>
+          )}
+          <div class="rp-row">
+            <button class="rp-danger" onClick={() => void lib.restore()}>
+              Restore
+            </button>
+            <button onClick={() => lib.setRestoring(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
       <RemoveDialog game={removing} onCancel={() => setRemoving(null)} onRemove={remove} />
       {acked && (
         <Library
@@ -129,6 +171,9 @@ export default function RenpyPlayer() {
           coverRev={lib.coverRev}
           onRename={lib.rename}
           onCover={lib.changeCover}
+          saveSizes={lib.saveSizes}
+          onBackup={lib.backup}
+          onRestore={lib.pickBackup}
         />
       )}
     </div>

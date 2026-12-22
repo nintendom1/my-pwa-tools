@@ -40,3 +40,9 @@ export const readRotateHintDismissed = (): boolean =>
   safe(() => localStorage.getItem(ROTATE_HINT_KEY) === '1', false);
 export const writeRotateHintDismissed = (): void =>
   safe(() => localStorage.setItem(ROTATE_HINT_KEY, '1'), undefined);
+
+export const KEEP_ASKED_KEY = 'renpy-player/keep-asked';
+export const readKeepAsked = (): boolean =>
+  safe(() => localStorage.getItem(KEEP_ASKED_KEY) === '1', true);
+export const writeKeepAsked = (): void =>
+  safe(() => localStorage.setItem(KEEP_ASKED_KEY, '1'), undefined);

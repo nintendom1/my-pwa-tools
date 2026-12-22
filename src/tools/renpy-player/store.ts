@@ -2,7 +2,10 @@
 // written last, so a payload without a record is an orphan from an interrupted import and is
 // removed on start. Ids are content hashes of game.zip.
 import { del, get, getMany, keys, set, update } from 'idb-keyval';
+import type { SaveEntry } from './import/backup';
 import type { GameRecord } from './types';
+
+export type { SaveEntry };
 
 export const OPFS_DIR = 'renpy-player';
 const REC = 'renpy-player/game/';
@@ -273,6 +276,119 @@ async function removeFiles(id: string): Promise<boolean> {
     return !(await keys()).some((k) => typeof k === 'string' && k.startsWith(prefix));
   } catch {
     return false;
+  }
+}
+
+// Emscripten IDBFS (vendor/renpy-web/renpy.js): version 21, object store FILE_DATA keyed by absolute
+// path, index "timestamp"; value {timestamp: Date, mode, contents?: Uint8Array}, directories have
+// no contents. IDBFS mkdirs parents in sorted order, so directory entries must be present.
+const IDBFS_VERSION = 21;
+const IDBFS_STORE = 'FILE_DATA';
+export const SAVE_ROOT = '/home/web_user/.renpy';
+
+const inSaveRoot = (p: string) =>
+  p.startsWith(`${SAVE_ROOT}/`) && !p.split('/').includes('..') && !p.endsWith('/');
+
+/** Opens a game's save database with IDBFS's own version; null when it does not exist (create=false). */
+function openSaveDb(id: string, create: boolean): Promise<IDBDatabase | null> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(saveDbName(id), IDBFS_VERSION);
+    let missing = false;
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!create && req.transaction && !db.objectStoreNames.contains(IDBFS_STORE)) {
+        missing = true;
+        req.transaction.abort(); // removes the database that this open would have created
+        return;
+      }
+      const store = db.objectStoreNames.contains(IDBFS_STORE)
+        ? req.transaction!.objectStore(IDBFS_STORE)
+        : db.createObjectStore(IDBFS_STORE);
+      if (!store.indexNames.contains('timestamp'))
+        store.createIndex('timestamp', 'timestamp', { unique: false });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => (missing ? resolve(null) : reject(req.error));
+    req.onblocked = () => reject(new Error('blocked'));
+  });
+}
+
+const done = (tx: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('aborted'));
+  });
+
+/** The game's saves, directories included. Only call while the game is closed. */
+export async function exportSaves(id: string): Promise<{ entries: SaveEntry[] }> {
+  const db = await openSaveDb(id, false);
+  if (!db) return { entries: [] };
+  try {
+    const tx = db.transaction(IDBFS_STORE, 'readonly');
+    const store = tx.objectStore(IDBFS_STORE);
+    const keys = await reqP<IDBValidKey[]>(store.getAllKeys());
+    const vals = await reqP<
+      { timestamp?: Date | number; mode?: number; contents?: Uint8Array | ArrayBuffer }[]
+    >(store.getAll());
+    const entries: SaveEntry[] = [];
+    keys.forEach((k, i) => {
+      const v = vals[i];
+      if (typeof k !== 'string' || !v || !inSaveRoot(k)) return;
+      const c = v.contents;
+      entries.push({
+        path: k,
+        mode: v.mode ?? 0,
+        timestamp: +(v.timestamp ?? 0),
+        ...(c === undefined ? {} : { contents: c instanceof Uint8Array ? c : new Uint8Array(c) }),
+      });
+    });
+    return { entries: entries.sort((a, b) => (a.path < b.path ? -1 : 1)) };
+  } finally {
+    db.close();
+  }
+}
+
+/** Writes the entries into this game's save database only, in one readwrite transaction. */
+export async function restoreSaves(id: string, entries: SaveEntry[]): Promise<void> {
+  if (!entries.every((e) => inSaveRoot(e.path)))
+    throw new StoreError('unknown', 'The backup contains an unsafe path.');
+  const db = await openSaveDb(id, true);
+  if (!db) throw new StoreError('unknown', 'The save database could not be opened.');
+  try {
+    const tx = db.transaction(IDBFS_STORE, 'readwrite');
+    const store = tx.objectStore(IDBFS_STORE);
+    const finished = done(tx);
+    for (const e of entries)
+      store.put(
+        {
+          timestamp: new Date(e.timestamp),
+          mode: e.mode,
+          ...(e.contents === undefined ? {} : { contents: e.contents }),
+        },
+        e.path,
+      );
+    await finished;
+  } catch (e) {
+    if (isQuota(e) || (e instanceof DOMException && e.name === 'QuotaExceededError'))
+      throw new StoreError('storage-full', 'Not enough free storage on this device.');
+    throw e;
+  } finally {
+    db.close();
+  }
+}
+
+const reqP = <T>(r: IDBRequest): Promise<T> =>
+  new Promise((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result as T);
+    r.onerror = () => reject(r.error);
+  });
+
+/** Total bytes of a game's saves (0 when there are none). */
+export async function savesSize(id: string): Promise<number> {
+  try {
+    return (await exportSaves(id)).entries.reduce((n, e) => n + (e.contents?.length ?? 0), 0);
+  } catch {
+    return 0;
   }
 }
 

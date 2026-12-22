@@ -359,6 +359,63 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
         );
       return `diff to saved ${same.toFixed(1)}, to the menu ${other.toFixed(1)} (of 255)`;
     });
+    await check(
+      b,
+      'backup: export saves, remove game and saves, import, restore, load',
+      async () => {
+        if (!flowOk || !savedShot) throw new Error('the flow before did not finish');
+        await closeGame(page);
+        const actions = () => page.getByRole('button', { name: /^Actions for/ }).first();
+        await actions().click();
+        const [download] = await Promise.all([
+          page.waitForEvent('download', { timeout: 20000 }),
+          page.getByRole('menuitem', { name: 'Back up saves' }).click(),
+        ]);
+        const backupPath = join(SHOTS, `${b}-saves-backup.zip`);
+        await download.saveAs(backupPath);
+        if (!/\.zip$/i.test(download.suggestedFilename())) throw new Error('backup is not a zip');
+        const size = readFileSync(backupPath).length;
+        if (size < 200) throw new Error(`backup too small: ${size} bytes`);
+
+        await actions().click();
+        await page.getByRole('menuitem', { name: /^Remove/ }).click();
+        const dlg = page.locator('[aria-labelledby="rp-rm-title"]');
+        await dlg.getByText('Also delete saves for this game').click();
+        await dlg.getByRole('button', { name: 'Remove', exact: true }).click();
+        await page.getByText('No games yet.').waitFor({ timeout: 20000 });
+
+        await importFile(page, files['question-web']);
+        await page
+          .getByRole('button', { name: /^Play( |$)/ })
+          .first()
+          .waitFor({ timeout: 120000 });
+        await actions().click();
+        await page.getByRole('menuitem', { name: 'Restore saves' }).click();
+        await page.locator('input[type=file]').nth(2).setInputFiles(backupPath);
+        await page
+          .getByRole('alertdialog', { name: 'Restore saves' })
+          .getByRole('button', { name: 'Restore', exact: true })
+          .click();
+        await page
+          .getByText(/Restored/i)
+          .first()
+          .waitFor({ timeout: 20000 });
+
+        await play(page);
+        await click(page, 0.057, 0.465, 1500); // Load
+        await click(page, 0.394, 0.43, 3000); // slot 1
+        await page.mouse.move(2, 2);
+        await page.waitForTimeout(1500);
+        const now = await shot(page);
+        const same = await imageDiff(ctx, now, savedShot);
+        const other = await imageDiff(ctx, now, menuShot);
+        if (same > 3 || same * 4 > other)
+          throw new Error(
+            `restored save differs (diff ${same.toFixed(1)}, vs menu ${other.toFixed(1)})`,
+          );
+        return `backup ${size} bytes; diff to saved ${same.toFixed(1)}, to the menu ${other.toFixed(1)}`;
+      },
+    );
     await check(b, 'offline: relaunch the game', async () => {
       await closeGame(page).catch(async () => {
         await page.goto(TOOL);
