@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { holdUpdate } from '../../../shell/sw';
 import { beginSession } from '../session';
-import { loadPayload, StoreError } from '../store';
+import { holdGameLock, loadPayload, StoreError } from '../store';
 import type { GameRecord } from '../types';
 import { buildHostHtml, checkRuntime, runtimeBase } from '../player/host';
 import { readMarker, writeMarker } from './persist';
@@ -29,6 +29,7 @@ export function useGameSession(
     let cancelled = false;
     const urls: string[] = [];
     const release = holdUpdate();
+    const unlock = holdGameLock(game.id);
     setStage({ kind: 'preparing' });
     setHtml(null);
     setProgress(null);
@@ -89,6 +90,7 @@ export function useGameSession(
       writeMarker(null);
       urls.forEach((u) => URL.revokeObjectURL(u));
       release();
+      unlock();
     };
   }, [game, attempt, live, setStage, setLog, setProgress, setStarted]);
 

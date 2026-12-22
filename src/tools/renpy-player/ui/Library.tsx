@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { PINNED_VERSION } from '../import/detect';
 import { hueFromId, initials } from '../import/cover';
+import { estimateStorage } from '../../../shell/offline/probes';
 import { loadCover } from '../store';
 import type { GameRecord } from '../types';
 import { displayName, SORTS, sortGames, type SortKey, type ViewPrefs } from './sort';
@@ -64,6 +65,9 @@ interface Props {
   onDelete: (g: GameRecord) => void;
   onRename: (g: GameRecord, title: string) => void | Promise<void>;
   onCover: (g: GameRecord, file: File | null) => void | Promise<void>;
+  saveSizes: Record<string, number>;
+  onBackup: (g: GameRecord) => void | Promise<void>;
+  onRestore: (g: GameRecord, file: File) => void | Promise<void>;
 }
 
 export function Library({
@@ -79,10 +83,19 @@ export function Library({
   onDelete,
   onRename,
   onCover,
+  saveSizes,
+  onBackup,
+  onRestore,
 }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
   const coverFor = useRef<GameRecord | null>(null);
+  const restoreInput = useRef<HTMLInputElement>(null);
+  const restoreFor = useRef<GameRecord | null>(null);
+  const [est, setEst] = useState<{ usage: number; quota: number } | null>(null);
+  useEffect(() => {
+    void estimateStorage().then(setEst);
+  }, [games, busy]);
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -139,10 +152,28 @@ export function Library({
           if (f && coverFor.current) void onCover(coverFor.current, f);
         }}
       />
+      <input
+        ref={restoreInput}
+        class="rp-hidden"
+        type="file"
+        accept=".zip,application/zip"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const f = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (f && restoreFor.current) void onRestore(restoreFor.current, f);
+        }}
+      />
       <p class="rp-hint">
         Pick a Ren'Py web export zip (or its game.zip). Files stay on this device.
       </p>
       <p class="rp-hint">Game engine: Ren'Py {PINNED_VERSION}</p>
+      {est && (
+        <p class="rp-hint" data-testid="rp-storage">
+          Storage: {formatSize(est.usage)} used of {formatSize(est.quota)} available
+        </p>
+      )}
       {busy && (
         <div class="rp-progress" role="status">
           <progress max={1} value={busy.fraction} />
@@ -238,6 +269,9 @@ export function Library({
                       {formatSize(g.size)} · Ren'Py {g.engineVersion}
                     </span>
                     <span class="rp-sub">{formatPlayed(g)}</span>
+                    <span class="rp-sub">
+                      {saveSizes[g.id] ? `Saves ${formatSize(saveSizes[g.id]!)}` : 'No saves'}
+                    </span>
                   </div>
                   <div class="rp-menu-wrap">
                     <button
@@ -281,6 +315,18 @@ export function Library({
                           })}
                         >
                           Change cover
+                        </button>
+                        <button role="menuitem" onClick={act(() => void onBackup(g))}>
+                          Back up saves
+                        </button>
+                        <button
+                          role="menuitem"
+                          onClick={act(() => {
+                            restoreFor.current = g;
+                            restoreInput.current?.click();
+                          })}
+                        >
+                          Restore saves
                         </button>
                         {g.hasCover && (
                           <button role="menuitem" onClick={act(() => void onCover(g, null))}>

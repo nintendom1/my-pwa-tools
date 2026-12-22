@@ -64,6 +64,8 @@ export const tools: ToolDef[] = [
           'renpy-player/log',
           'renpy-player/view',
           'renpy-player/rotate-hint',
+          'renpy-player/keep-asked',
+          'renpy-player/open',
         ],
         idbDatabasePrefixes: ['renpy-player-game-'],
       },
