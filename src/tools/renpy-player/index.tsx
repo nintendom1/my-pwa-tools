@@ -1,85 +1,28 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { ExtrasPrompt } from '../../shell/offline/ExtrasPrompt';
 import { useExtras } from '../../shell/offline/useExtras';
-import { importFile } from './import/importer';
-import { startupPrompt, type StartupPrompt } from './session';
-import { cleanOrphans, deleteGame, listGames, removeSummary } from './store';
 import type { GameRecord } from './types';
 import { Library } from './ui/Library';
 import { RemoveDialog } from './ui/RemoveDialog';
 import { checkRuntime, type RuntimeStatus } from './player/host';
 import { Player } from './ui/Player';
-import { readAck, readMarker, writeAck, writeMarker } from './ui/persist';
+import { readAck, writeAck } from './ui/persist';
+import { useLibrary } from './ui/useLibrary';
 import './ui/renpy.css';
 
-let cached: GameRecord[] | null = null;
-
-/** Called by the offline pane after Clear, so no stale list is shown or written back. */
-export async function resetState(): Promise<void> {
-  cached = null;
-}
+export { resetState } from './ui/useLibrary';
 
 export default function RenpyPlayer() {
-  const [games, setGames] = useState<GameRecord[]>(cached ?? []);
+  const { games, busy, error, notice, removing, setRemoving, prompt, setPrompt, pick, remove } =
+    useLibrary();
   const [acked, setAcked] = useState(readAck);
-  const [busy, setBusy] = useState<{ fraction: number; label: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<GameRecord | null>(null);
   const [playing, setPlaying] = useState<GameRecord | null>(null);
   const [crashes, setCrashes] = useState(0);
-  const [prompt, setPrompt] = useState<StartupPrompt>(() => startupPrompt(readMarker()));
 
   const [runtime, setRuntime] = useState<RuntimeStatus | null>(null);
   const recheck = useCallback(() => void checkRuntime().then(setRuntime), []);
   const extras = useExtras('renpy-player', recheck);
   useEffect(recheck, [recheck, extras.missing]);
-
-  const refresh = useCallback(async () => {
-    cached = await listGames();
-    setGames(cached);
-  }, []);
-
-  // Never launches anything: a leftover marker only produces the prompt below.
-  useEffect(() => {
-    const marker = readMarker();
-    if (marker) writeMarker(null);
-    void cleanOrphans()
-      .catch(() => undefined)
-      .then(refresh)
-      .catch(() => setError('Could not read the stored games.'));
-  }, [refresh]);
-
-  const pick = async (file: File) => {
-    setError(null);
-    setPrompt({ kind: 'none' });
-    writeMarker({ gameId: '', phase: 'importing', crashes: 0 });
-    setBusy({ fraction: 0, label: 'Starting' });
-    const result = await importFile(file, file.name, (fraction, label) =>
-      setBusy({ fraction, label }),
-    );
-    writeMarker(null);
-    setBusy(null);
-    if (result.ok) await refresh();
-    else setError(result.message);
-  };
-
-  const remove = async (g: GameRecord, saves: boolean) => {
-    setRemoving(null);
-    setError(null);
-    setNotice(null);
-    setBusy({ fraction: 0, label: 'Removing' }); // blocks import and Play until it is finished
-    let line: { ok: boolean; text: string };
-    try {
-      line = removeSummary(g.name, await deleteGame(g.id, { saves }));
-    } catch {
-      line = { ok: false, text: `"${g.name}" could not be removed. Try again.` };
-    }
-    await refresh().catch(() => undefined);
-    setBusy(null);
-    if (line.ok) setNotice(line.text);
-    else setError(line.text);
-  };
 
   if (playing)
     return (
@@ -88,7 +31,6 @@ export default function RenpyPlayer() {
         crashes={crashes}
         onCrashes={setCrashes}
         onBack={() => setPlaying(null)}
-        onDeleted={() => undefined}
       />
     );
 

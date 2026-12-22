@@ -37,10 +37,11 @@ export async function importFile(
       const e = find(inner, name);
       return e ? readEntryText(gameBlob, e) : null;
     };
+    const scriptVersion = await readText('game/script_version.txt');
     const plan = planImport({
       outerNames,
       innerNames,
-      scriptVersion: await readText('game/script_version.txt'),
+      scriptVersion,
       remoteList: await readText('game/renpyweb_remote_files.txt'),
     });
     if (!plan.ok) return fail(plan.code, plan.message);
@@ -59,7 +60,7 @@ export async function importFile(
       remote.push(await readEntryBlob(file, find(outer, plan.remote[i]!.entry)!));
     }
 
-    const version = parseScriptVersion((await readText('game/script_version.txt')) ?? '') ?? '';
+    const version = parseScriptVersion(scriptVersion ?? '') ?? '';
     const record: GameRecord = {
       id,
       name: displayName(fileName, id),

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'preact';
 
 import type { ToolOffline } from '../shell/offline/types';
+import { RUNTIME_BYTES, RUNTIME_CACHE_NAME } from './renpy-player/runtime';
 
 export interface ToolModule {
   default: ComponentType;
@@ -49,9 +50,9 @@ export const tools: ToolDef[] = [
         {
           id: 'renpy-runtime',
           label: "Ren'Py engine",
-          cacheName: 'renpy-runtime-8.6.2',
+          cacheName: RUNTIME_CACHE_NAME,
           urls: () => import('./renpy-player/player/host').then((m) => m.runtimeUrls()),
-          approxBytes: 38299003,
+          approxBytes: RUNTIME_BYTES,
         },
       ],
       storage: {

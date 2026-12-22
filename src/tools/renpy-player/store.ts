@@ -1,7 +1,7 @@
 // Game storage: OPFS (renpy-player/<id>/) with an IndexedDB (idb-keyval) fallback. The record is
 // written last, so a payload without a record is an orphan from an interrupted import and is
 // removed on start. Ids are content hashes of game.zip.
-import { del, get, keys, set } from 'idb-keyval';
+import { del, get, getMany, keys, set } from 'idb-keyval';
 import type { GameRecord } from './types';
 
 export const OPFS_DIR = 'renpy-player';
@@ -72,14 +72,9 @@ export interface Payload {
 }
 
 export const listGames = async (): Promise<GameRecord[]> => {
-  const out: GameRecord[] = [];
-  for (const k of await keys()) {
-    if (typeof k === 'string' && k.startsWith(REC)) {
-      const r = await get<GameRecord>(k);
-      if (r) out.push(r);
-    }
-  }
-  return out.sort((a, b) => b.importedAt - a.importedAt);
+  const recKeys = (await keys()).filter((k) => typeof k === 'string' && k.startsWith(REC));
+  const records = await getMany<GameRecord>(recKeys);
+  return records.filter((r): r is GameRecord => !!r).sort((a, b) => b.importedAt - a.importedAt);
 };
 
 export const getGame = (id: string): Promise<GameRecord | undefined> => get<GameRecord>(REC + id);

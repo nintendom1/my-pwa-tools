@@ -19,6 +19,17 @@ export interface GameRecord {
   kind: GameKind;
   /** Paths from renpyweb_remote_files.txt that the runtime fetches as game/<path>. */
   remoteFiles: string[];
+  /** Optional fields below are written by later features; old records read fine without them. */
+  /** Display title, when it differs from `name`. */
+  title?: string;
+  /** Last time the game was started, ms since epoch. */
+  lastPlayedAt?: number;
+  /** Total visible play time in ms. */
+  playMs?: number;
+  /** A cover image is stored beside the payload. */
+  hasCover?: boolean;
+  /** Set when the game was built with a different Ren'Py 8.x than the runtime. */
+  versionWarning?: string;
 }
 
 /** Why an import was refused. */
