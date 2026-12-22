@@ -1,10 +1,11 @@
 // Pure archive classification. Takes entry names only; decides what an import is and which parts
 // of it are trusted. Imported HTML, JS, wasm and service workers are never used.
 import type { ImportErrorCode } from '../types';
+import { RUNTIME_VERSION } from '../runtime';
 import { isSafePath } from './zip';
 
 /** The runtime this build ships (docs/renpy-spike.md). */
-export const PINNED_VERSION = '8.6.2';
+export const PINNED_VERSION = RUNTIME_VERSION;
 
 export type ArchiveKind = 'web-export' | 'bare' | 'desktop' | 'unknown';
 
