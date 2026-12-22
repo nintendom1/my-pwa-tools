@@ -125,8 +125,8 @@ export function Library({
 
   const sorted = sortGames(games, prefs.sort);
   const [dragging, setDragging] = useState(false);
-  const zips = (dt: DataTransfer | null) =>
-    [...(dt?.files ?? [])].filter((f) => /\.zip$/i.test(f.name) || f.type === 'application/zip');
+  // Every dropped file goes to the import: anything that is not a zip ends in a readable result line.
+  const dropped = (dt: DataTransfer | null) => [...(dt?.files ?? [])].slice(0, 50);
   return (
     <div
       class={`rp-lib${dragging ? ' rp-drop' : ''}`}
@@ -142,7 +142,7 @@ export function Library({
         e.preventDefault();
         setDragging(false);
         if (busy) return;
-        const fs = zips(e.dataTransfer);
+        const fs = dropped(e.dataTransfer);
         if (fs.length) onPick(fs);
       }}
     >

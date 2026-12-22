@@ -909,6 +909,34 @@ async function runBrowser(kind: 'chromium' | 'webkit'): Promise<void> {
       },
     );
 
+    await check(b, 'drop: a non-zip file ends in a readable line, a zip imports', async () => {
+      const c = await newContext(browser);
+      try {
+        const p = await c.newPage();
+        await open(p);
+        const dropFiles = (items: { name: string; text: string }[]) =>
+          p.evaluate((list) => {
+            const dt = new DataTransfer();
+            for (const i of list) dt.items.add(new File([i.text], i.name));
+            const lib = document.querySelector('.rp-lib')!;
+            lib.dispatchEvent(
+              new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }),
+            );
+            lib.dispatchEvent(
+              new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }),
+            );
+          }, items);
+        await dropFiles([{ name: 'notes.txt', text: 'hello' }]);
+        await p.locator('.rp-error, .rp-results').first().waitFor({ timeout: 15000 });
+        const text = await p.locator('.rp-lib').innerText();
+        if (!/ZIP archive/i.test(text))
+          throw new Error(`no readable message: ${text.slice(0, 120)}`);
+        if (await p.locator('.rp-lib.rp-drop').count()) throw new Error('drop state stuck');
+      } finally {
+        await c.close();
+      }
+    });
+
     // 3b. Remove: the game leaves the list and nothing is kept (also where OPFS is unusable and
     // the game lives in IndexedDB, as in Playwright's WebKit).
     await check(b, 'remove: the game leaves the list and stays gone after a reload', async () => {

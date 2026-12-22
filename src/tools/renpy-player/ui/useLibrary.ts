@@ -117,7 +117,8 @@ export function useLibrary() {
         let r: ImportResult = await importFile(file, file.name, progress);
         if (!r.ok && r.code === 'version-mismatch' && r.detectedVersion) {
           const version = r.detectedVersion;
-          setBusy(null);
+          // Stay busy while asking: no second import, Remove or backup may start meanwhile.
+          setBusy({ fraction: 0, label: 'Waiting for your answer' });
           const go = await new Promise<boolean>((res) => {
             versionResolve.current = res;
             setVersionAsk({ name: file.name, version });
@@ -148,6 +149,14 @@ export function useLibrary() {
       }
     }
   };
+
+  // Leaving the tool while the version prompt is open counts as Cancel, so the queue can finish.
+  useEffect(
+    () => () => {
+      versionResolve.current?.(false);
+    },
+    [],
+  );
 
   const dismissKeep = () => {
     writeKeepAsked();
