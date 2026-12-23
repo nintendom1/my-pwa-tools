@@ -21,7 +21,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: renpy-cache
         with:
           path: vendor/renpy-web
