@@ -16,9 +16,18 @@ A tool must:
 - consider agent tools if it syncs: what would you ask an agent to do in it? See [agents.md](agents.md)
 - keep unit tests fast and focused on pure logic (see `CLAUDE.md`)
 
-To add a tool: create `src/tools/<id>/index.tsx` (default-export a component) and add an entry to the registry.
+To add a tool: create `src/tools/<id>/index.tsx` (default-export a component) and add an entry to the registry. `section: 'fun'` lists it under Fun in the menu instead of Tools; nothing else changes.
 
 The shell header already shows the tool's name, so don't add a page title of your own. If a tool must finish setting up before it is shown, also export `prepare(signal)`; the loading screen stays up until it resolves.
+
+## Fill in the blank: categories and phrases
+
+Each category is one file in `src/tools/fill-in-the-blank/categories/`. No screen code needs to change:
+
+- **Change a list:** edit its `phrases`, one per line, in the order shown. Put the covered part in brackets, anywhere in the line: `'You deserve to be [loved]'`. A question mark right after the covered part goes inside the brackets, so it can't end up on a line of its own. The counter follows the list.
+- **Add a category:** copy a file, change its `id`, `name` and `phrases`, and add it to the list in `categories/index.ts`.
+
+`npm test` names any phrase whose brackets are missing, empty or doubled, and fails if two categories share an id.
 
 ## Declaring offline needs and stored data
 

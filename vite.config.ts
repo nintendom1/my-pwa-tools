@@ -101,7 +101,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         // The HEIC decoder is ~2 MB and rarely needed: don't precache it for everyone,
         // cache it the first time it is used so HEIC still works offline afterwards.
         // The Ren'Py runtime (~38 MB) is never precached either: it is cached on first use.
