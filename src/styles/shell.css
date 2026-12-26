@@ -185,15 +185,33 @@
 }
 
 /* The strip beside iPhone Duo's camera (src/shell/strip.ts): the menu button moves into it and the
-   header gives up its space. The clock and camera use the top of it when the phone is held
-   upright, and one of its ends in landscape. */
+   header gives up its space. The Dynamic Island grows along the strip for other apps, and pushes the
+   clock with it, without any change to the safe area. So the buttons go to the other end, which is
+   the bottom, and stack up from there. */
 .shell.strip {
-  --strip-top: calc(50% - 110px);
-  /* where the tool's own buttons can start */
-  --strip-next: calc(var(--strip-top) + 52px);
+  --strip-edge: max(var(--safe-b), 20px);
+  --strip-top: calc(100% - var(--strip-edge) - var(--button-d));
+  --strip-close: calc(var(--strip-top) - 52px);
+  /* where the tool's own buttons can start, from the top or from the bottom, and which way a row of
+     them has to run for its last one to be next to the menu button */
+  --strip-flow: column;
+  --strip-next-top: auto;
+  --strip-next-bottom: calc(var(--strip-edge) + var(--button-d) + 8px);
+  /* below the clock at its lowest, on a closed phone held upright */
+  --strip-clear: 256px;
 }
 .split .shell.strip:not(.immersive) {
-  --strip-next: calc(var(--strip-top) + 104px);
+  --strip-next-bottom: calc(var(--strip-edge) + var(--button-d) + 60px);
+}
+/* Closed, with the strip on the right: only then is the camera at the bottom. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .shell.strip-right {
+    --strip-top: 20px;
+    --strip-close: 72px;
+    --strip-flow: column-reverse;
+    --strip-next-top: 72px;
+    --strip-next-bottom: auto;
+  }
 }
 .shell.strip > .shell-body > .blur-through > .blur-work > .tool-header {
   position: absolute;
@@ -214,11 +232,6 @@
 .shell.strip-right > .glass {
   right: 20px;
   left: auto;
-}
-@media (orientation: portrait) {
-  .shell.strip {
-    --strip-top: 160px;
-  }
 }
 
 /* Pull-out menu */
@@ -249,7 +262,7 @@
   padding-right: calc(var(--safe-r) + 56px);
 }
 .shell.strip > .side-close {
-  top: calc(var(--strip-top) + 52px);
+  top: var(--strip-close);
   right: 20px;
   border: 1px solid var(--border);
   border-radius: 50%;
