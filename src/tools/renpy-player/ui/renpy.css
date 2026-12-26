@@ -350,11 +350,12 @@
   display: flex;
   gap: 8px;
 }
-/* The strip beside iPhone Duo's camera, under the shell's menu button. */
+/* The strip beside iPhone Duo's camera, next to the shell's menu button. */
 .shell.strip .rp-controls {
-  top: var(--strip-next);
+  top: var(--strip-next-top);
+  bottom: var(--strip-next-bottom);
   right: 20px;
-  flex-direction: column-reverse;
+  flex-direction: var(--strip-flow);
   gap: 8px;
 }
 .shell.strip-left .rp-controls {
@@ -366,10 +367,10 @@
 .shell.strip .rp-edge {
   display: none;
 }
-/* The shell's button for closing this side is right above, so keep the game's apart from it. */
+/* The shell's button for closing this side is right below, so keep the game's apart from it. */
 .split .shell.strip:not(.immersive) .rp-controls {
   position: absolute;
-  flex-direction: column;
+  flex-direction: column-reverse;
 }
 /* Two crosses in one column are easy to mix up. The game's own is there once it fills the screen. */
 .split .shell.strip:not(.immersive) .rp-close {
@@ -414,19 +415,19 @@
     align-self: center;
     margin-bottom: 8px;
   }
-  /* A closed iPhone Duo. Below the clock and the menu button, the strip's width is free as well. */
+  /* A closed iPhone Duo. Below the clock, the strip's width is free as well. */
   .panes:not(.split) .shell.strip .rp-stage {
     padding-right: 0;
     padding-left: 0;
   }
   .panes:not(.split) .shell.strip .rp-frame {
-    margin-top: var(--strip-next);
+    margin-top: var(--strip-clear);
   }
 }
 .rp-banner {
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: calc(8px + var(--safe-l));
+  right: calc(8px + var(--safe-r));
   bottom: calc(8px + var(--safe-b));
   display: flex;
   gap: 10px;
