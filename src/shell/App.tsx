@@ -30,6 +30,8 @@ import { isDesktop, sidebarCollapsed } from './state';
 import { strip, watchInsets } from './strip';
 
 const clock = createClock();
+const mainTools = tools.filter((t) => !t.section);
+const funSection = { title: 'Fun', items: tools.filter((t) => t.section === 'fun') };
 const settingsItem = { id: SETTINGS_ID, name: 'Settings', icon: '⚙️' };
 
 // Compared as text, so editing a card does not re-render the whole shell.
@@ -114,14 +116,19 @@ export function App() {
               <PaneProvider value={pane}>
                 <MotionShell
                   appName="My PWA Tools"
-                  items={tools}
-                  section={{
-                    title: 'Boards',
-                    items: boardItems.value,
-                    addLabel: 'New board',
-                    canAdd: ready.value,
-                    onAdd: () => openNewBoard(pane),
-                  }}
+                  items={mainTools}
+                  sections={[
+                    funSection,
+                    {
+                      title: 'Boards',
+                      items: boardItems.value,
+                      add: {
+                        label: 'New board',
+                        enabled: ready.value,
+                        run: () => openNewBoard(pane),
+                      },
+                    },
+                  ]}
                   footer={[settingsItem]}
                   nav={pane.nav}
                   onSelect={(id) => navigate(pane, id)}

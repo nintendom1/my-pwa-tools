@@ -53,13 +53,12 @@ export function HoloRows({
   );
 }
 
-/** A second group of rows under the main list, with a button in its heading to add one. */
+/** Another group of rows under the main list, such as Fun or Boards. */
 export interface MenuSection {
   title: string;
   items: MenuItem[];
-  addLabel: string;
-  canAdd: boolean;
-  onAdd: () => void;
+  /** a + button in the heading */
+  add?: { label: string; enabled: boolean; run: () => void };
 }
 
 export function MenuSectionRows({
@@ -73,22 +72,25 @@ export function MenuSectionRows({
   currentId: string | null;
   taken?: string | null;
   onPick: (id: string, content: HTMLElement) => void;
-  onAdd: (button: HTMLElement) => void;
+  onAdd?: (section: MenuSection, button: HTMLElement) => void;
 }) {
+  const { add } = section;
   return (
     <div class="menu-section" role="group" aria-label={section.title}>
       <div class="menu-heading">
         <span>{section.title}</span>
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={section.addLabel}
-          title={section.addLabel}
-          disabled={!section.canAdd}
-          onClick={(e) => onAdd(e.currentTarget)}
-        >
-          +
-        </button>
+        {add && (
+          <button
+            type="button"
+            class="icon-button"
+            aria-label={add.label}
+            title={add.label}
+            disabled={!add.enabled}
+            onClick={(e) => onAdd?.(section, e.currentTarget)}
+          >
+            +
+          </button>
+        )}
       </div>
       <HoloRows items={section.items} currentId={currentId} taken={taken} onPick={onPick} />
     </div>

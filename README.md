@@ -6,6 +6,10 @@ Small, private, offline-first tools that run in any browser and install like an 
 
 - **Photo Collage**: arrange photos on a 4x6 or 8x10 print sheet, check resolution, export a 300 dpi JPEG.
 
+## Fun
+
+- **Fill in the blank**: phrases with their ending under a strip of tape. Pull it off to see how they really end.
+
 ## Develop
 
 ```sh

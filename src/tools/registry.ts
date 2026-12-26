@@ -16,6 +16,8 @@ export interface ToolDef {
   id: string;
   name: string;
   icon: string;
+  /** Optional: which menu section lists it. Without one it is under Tools. */
+  section?: 'fun';
   load: () => Promise<ToolModule>;
   /** Optional: what the tool fetches on demand and where it stores data (offline pane). */
   offline?: ToolOffline;
@@ -77,6 +79,13 @@ export const tools: ToolDef[] = [
     name: 'Branding',
     icon: '✨',
     load: () => import('./branding'),
+  },
+  {
+    id: 'fill-in-the-blank',
+    name: 'Fill in the blank',
+    icon: '✏️',
+    section: 'fun',
+    load: () => import('./fill-in-the-blank'),
   },
 ];
 

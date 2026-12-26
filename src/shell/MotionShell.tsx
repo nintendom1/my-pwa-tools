@@ -26,7 +26,7 @@ const STRIP_MENU_MARGIN_PX = 10;
 export function MotionShell({
   appName,
   items,
-  section,
+  sections = [],
   footer,
   nav,
   onSelect,
@@ -46,8 +46,8 @@ export function MotionShell({
 }: {
   appName: string;
   items: MenuItem[];
-  /** more rows under the items, such as Boards */
-  section?: MenuSection;
+  /** more rows under the items, such as Fun and Boards */
+  sections?: MenuSection[];
   footer: MenuItem[];
   nav: Navigator<ComponentType>;
   onSelect: (id: string) => void;
@@ -83,7 +83,7 @@ export function MotionShell({
   const { status, current } = state;
   const pending = isPending(status);
   const nameOf = (id: string | null | undefined) =>
-    [...items, ...(section?.items ?? []), ...footer].find((i) => i.id === id)?.name;
+    [...items, ...sections.flatMap((s) => s.items), ...footer].find((i) => i.id === id)?.name;
 
   const root = useRef<HTMLDivElement>(null);
   const glass = useRef<HTMLDivElement>(null);
@@ -202,7 +202,7 @@ export function MotionShell({
     if (fromMenu) closeMenu();
   };
 
-  const add = (button: HTMLElement) => {
+  const add = (section: MenuSection, button: HTMLElement) => {
     const fromMenu = glass.current?.contains(button) ?? false;
     origin.current = fromMenu ? menuButton.current : button;
     if (picking) {
@@ -211,7 +211,7 @@ export function MotionShell({
       onOpenBeside?.(null);
       return;
     }
-    section?.onAdd();
+    section.add?.run();
     if (fromMenu) closeMenu();
   };
 
@@ -318,15 +318,16 @@ export function MotionShell({
             </button>
           </div>
           <HoloRows items={items} currentId={current?.id ?? null} taken={taken} onPick={pick} />
-          {section && (
+          {sections.map((section) => (
             <MenuSectionRows
+              key={section.title}
               section={section}
               currentId={current?.id ?? null}
               taken={taken}
               onPick={pick}
               onAdd={add}
             />
-          )}
+          ))}
           <div class="menu-footer">
             <HoloRows items={footer} currentId={current?.id ?? null} taken={taken} onPick={pick} />
           </div>
@@ -395,7 +396,7 @@ export function MotionShell({
           open={menuOpen}
           inert={pending && !!current}
           items={items}
-          section={section}
+          sections={sections}
           footer={footer}
           currentId={current?.id ?? null}
           taken={taken}

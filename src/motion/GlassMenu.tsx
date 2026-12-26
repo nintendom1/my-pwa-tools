@@ -38,7 +38,7 @@ export function GlassMenu({
   open,
   inert,
   items,
-  section,
+  sections = [],
   footer,
   currentId,
   headingAction,
@@ -55,7 +55,7 @@ export function GlassMenu({
   open: boolean;
   inert?: boolean;
   items: MenuItem[];
-  section?: MenuSection;
+  sections?: MenuSection[];
   footer?: MenuItem[];
   currentId: string | null;
   headingAction?: ComponentChildren;
@@ -66,7 +66,7 @@ export function GlassMenu({
   onToggle: () => void;
   onClose: () => void;
   onPick: (id: string, content: HTMLElement) => void;
-  onAdd?: (button: HTMLElement) => void;
+  onAdd?: (section: MenuSection, button: HTMLElement) => void;
 }) {
   return (
     <div ref={glassRef} class="glass" data-open={open} inert={inert}>
@@ -88,15 +88,16 @@ export function GlassMenu({
           {headingAction}
         </div>
         <HoloRows items={items} currentId={currentId} taken={taken} onPick={onPick} />
-        {section && onAdd && (
+        {sections.map((section) => (
           <MenuSectionRows
+            key={section.title}
             section={section}
             currentId={currentId}
             taken={taken}
             onPick={onPick}
             onAdd={onAdd}
           />
-        )}
+        ))}
         {footer && (
           <div class="menu-footer">
             <HoloRows items={footer} currentId={currentId} taken={taken} onPick={onPick} />
