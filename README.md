@@ -8,6 +8,7 @@ Small, private, offline-first tools that run in any browser and install like an 
 
 ## Fun
 
+- **Ren'Py Player**: import a Ren'Py game's web export and play it, offline too.
 - **Fill in the blank**: phrases with their ending under a strip of tape. Pull it off to see how they really end.
 
 ## Develop

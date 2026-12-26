@@ -47,6 +47,7 @@ export const tools: ToolDef[] = [
     id: 'renpy-player',
     name: "Ren'Py Player",
     icon: '🎮',
+    section: 'fun',
     load: () => import('./renpy-player'),
     offline: {
       extras: [
